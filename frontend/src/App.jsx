@@ -3,6 +3,8 @@ import './App.css'
 import SafiAvatar from './SafiAvatar.jsx'
 import safiName from './assets/safi-name.png'
 import MissionMap from './MissionMap.jsx'
+import Mission1 from './Mission1.jsx'
+import Mission2 from './Mission2.jsx'
 
 function GameHeading() {
   return (
@@ -25,6 +27,8 @@ export default function App() {
   const [showMissionMap, setShowMissionMap] = useState(false)
   const [nickname, setNickname] = useState('')
   const [confirmed, setConfirmed] = useState(false)
+  const [activeMission, setActiveMission] = useState(0)
+  const [unlockedMission, setUnlockedMission] = useState(1)
 
   const startButton = useRef(null)
   const infoDialog = useRef(null)
@@ -45,8 +49,27 @@ export default function App() {
     setShowMissionMap(true)
   }
 
+  function completeMission1() {
+    setUnlockedMission(2)
+    setActiveMission(0)
+  }
+
+  if (activeMission === 1) {
+    return <Mission1 onBack={() => setActiveMission(0)} onComplete={completeMission1} />
+  }
+
+  if (activeMission === 2) {
+    return <Mission2 onBack={() => setActiveMission(0)} onComplete={() => setActiveMission(0)} />
+  }
+
   if (showMissionMap) {
-    return <MissionMap onBack={() => setShowMissionMap(false)} />
+    return (
+      <MissionMap
+        onBack={() => setShowMissionMap(false)}
+        unlockedMission={unlockedMission}
+        onSelectMission={setActiveMission}
+      />
+    )
   }
 
   if (showNameScreen) {
