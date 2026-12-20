@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import './App.css'
 import SafiAvatar from './SafiAvatar.jsx'
 import safiName from './assets/safi-name.png'
+import MissionMap from './MissionMap.jsx'
 
 function GameHeading() {
   return (
@@ -21,8 +22,10 @@ function GameHeading() {
 
 export default function App() {
   const [showNameScreen, setShowNameScreen] = useState(false)
+  const [showMissionMap, setShowMissionMap] = useState(false)
   const [nickname, setNickname] = useState('')
   const [confirmed, setConfirmed] = useState(false)
+
   const startButton = useRef(null)
   const infoDialog = useRef(null)
   const playerName = nickname.trim()
@@ -35,7 +38,15 @@ export default function App() {
 
   function confirmName(event) {
     event.preventDefault()
-    if (playerName) setConfirmed(true)
+
+    if (!playerName) return
+
+    setConfirmed(true)
+    setShowMissionMap(true)
+  }
+
+  if (showMissionMap) {
+    return <MissionMap onBack={() => setShowMissionMap(false)} />
   }
 
   if (showNameScreen) {
@@ -44,7 +55,13 @@ export default function App() {
         <GameHeading />
 
         <form className="name-panel" aria-labelledby="name-title" onSubmit={confirmName}>
-          <img className="name-safi" src={safiName} alt="" width="1278" height="1230" />
+          <img
+            className="name-safi"
+            src={safiName}
+            alt=""
+            width="1278"
+            height="1230"
+          />
 
           <div className="name-details">
             <h2 id="name-title">Choose your <span>player name</span></h2>
@@ -78,10 +95,19 @@ export default function App() {
           </div>
 
           <div className="name-actions">
-            <button className="game-button name-back" type="button" onClick={returnToWelcome}>
+            <button
+              className="game-button name-back"
+              type="button"
+              onClick={returnToWelcome}
+            >
               Back
             </button>
-            <button className="game-button name-continue" type="submit" disabled={!playerName}>
+
+            <button
+              className="game-button name-continue"
+              type="submit"
+              disabled={!playerName}
+            >
               Continue
             </button>
           </div>
