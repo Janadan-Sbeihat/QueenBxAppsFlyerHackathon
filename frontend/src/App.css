@@ -1,184 +1,548 @@
-.counter {
-  font-size: 16px;
-  padding: 5px 10px;
-  border-radius: 5px;
-  color: var(--accent);
-  background: var(--accent-bg);
-  border: 2px solid transparent;
-  transition: border-color 0.3s;
-  margin-bottom: 24px;
-
-  &:hover {
-    border-color: var(--accent-border);
-  }
-  &:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 2px;
-  }
-}
-
-.hero {
+.welcome-panel {
   position: relative;
-
-  .base,
-  .framework,
-  .vite {
-    inset-inline: 0;
-    margin: 0 auto;
-  }
-
-  .base {
-    width: 170px;
-    position: relative;
-    z-index: 0;
-  }
-
-  .framework,
-  .vite {
-    position: absolute;
-  }
-
-  .framework {
-    z-index: 1;
-    top: 34px;
-    height: 28px;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(44deg) rotateY(39deg)
-      scale(1.4);
-  }
-
-  .vite {
-    z-index: 0;
-    top: 107px;
-    height: 26px;
-    width: auto;
-    transform: perspective(2000px) rotateZ(300deg) rotateX(40deg) rotateY(39deg)
-      scale(0.8);
-  }
-}
-
-#center {
-  display: flex;
-  flex-direction: column;
-  gap: 25px;
-  place-content: center;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   place-items: center;
-  flex-grow: 1;
-
-  @media (max-width: 1024px) {
-    padding: 32px 20px 24px;
-    gap: 18px;
-  }
+  align-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding-block: max(12px, env(safe-area-inset-top)) max(18px, env(safe-area-inset-bottom));
+  padding-inline: clamp(12px, 4vw, 48px);
+  background: #131b4d url('/src/assets/cyber-city.webp') center / cover no-repeat;
 }
 
-#next-steps {
-  display: flex;
-  border-top: 1px solid var(--border);
-  text-align: left;
-
-  & > div {
-    flex: 1 1 0;
-    padding: 32px;
-    @media (max-width: 1024px) {
-      padding: 24px 20px;
-    }
-  }
-
-  .icon {
-    margin-bottom: 16px;
-    width: 22px;
-    height: 22px;
-  }
-
-  @media (max-width: 1024px) {
-    flex-direction: column;
-    text-align: center;
-  }
+.welcome-heading {
+  width: min(100%, max(5.2em, 215px));
+  font-size: clamp(2.25rem, min(16vw, 8svh), 5.25rem);
+  text-align: center;
 }
 
-#docs {
-  border-right: 1px solid var(--border);
-
-  @media (max-width: 1024px) {
-    border-right: none;
-    border-bottom: 1px solid var(--border);
-  }
-}
-
-#next-steps ul {
-  list-style: none;
-  padding: 0;
-  display: flex;
-  gap: 8px;
-  margin: 32px 0 0;
-
-  .logo {
-    height: 18px;
-  }
-
-  a {
-    color: var(--text-h);
-    font-size: 16px;
-    border-radius: 6px;
-    background: var(--social-bg);
-    display: flex;
-    padding: 6px 12px;
-    align-items: center;
-    gap: 8px;
-    text-decoration: none;
-    transition: box-shadow 0.3s;
-
-    &:hover {
-      box-shadow: var(--shadow);
-    }
-    .button-icon {
-      height: 18px;
-      width: 18px;
-    }
-  }
-
-  @media (max-width: 1024px) {
-    margin-top: 20px;
-    flex-wrap: wrap;
-    justify-content: center;
-
-    li {
-      flex: 1 1 calc(50% - 8px);
-    }
-
-    a {
-      width: 100%;
-      justify-content: center;
-      box-sizing: border-box;
-    }
-  }
-}
-
-#spacer {
-  height: 88px;
-  border-top: 1px solid var(--border);
-  @media (max-width: 1024px) {
-    height: 48px;
-  }
-}
-
-.ticks {
+.welcome-crest {
+  --crest-shape: polygon(
+    50% 0, 61% 8%, 76% 15%, 97% 21%, 100% 25%, 98% 57%,
+    95% 70%, 89% 80%, 77% 88%, 50% 100%, 23% 88%, 11% 80%,
+    5% 70%, 2% 57%, 0 25%, 3% 21%, 24% 15%, 39% 8%
+  );
   position: relative;
+  isolation: isolate;
+  padding: 0.3em 0 0.65em;
+  filter: drop-shadow(0 4px 0 #132278) drop-shadow(0 0 14px #41c9ff99);
+}
+
+.welcome-crest::before,
+.welcome-crest::after {
+  content: '';
+  position: absolute;
+  clip-path: var(--crest-shape);
+}
+
+.welcome-crest::before {
+  z-index: -2;
+  inset: 0;
+  background: linear-gradient(150deg, #eabaff, #77f6ff 40%, #5295ff 72%, #c799ff);
+}
+
+.welcome-crest::after {
+  z-index: -1;
+  inset: 0.085em;
+  background: radial-gradient(ellipse at top, #275abb, #101651 80%);
+}
+
+.welcome-crest h1 {
+  margin: 0;
+  letter-spacing: -0.045em;
+  color: #fff;
+  font-size: 1em;
+  font-weight: 900;
+  line-height: 0.9;
+  text-shadow: 0 0.05em #9fcef4, 0 0.1em #132672, 0 0.14em 0.12em #090d32;
+}
+
+.welcome-lock {
+  display: block;
+  width: 0.42em;
+  margin: 0 auto 0.06em;
+  filter: drop-shadow(0 2px 2px #0a1b6b);
+}
+
+.welcome-tagline {
+  position: relative;
+  width: fit-content;
+  max-width: 100%;
+  margin: -1.32em auto 0;
+  padding: 0.34em 1.1em;
+  border: 2px solid #ddaaff;
+  border-radius: 999px;
+  background: linear-gradient(#9652ec, #5327ac 58%, #462092);
+  box-shadow: 0 4px 0 #301875, 0 0 18px #a769f1aa, inset 0 2px 4px #f7baff66;
+  color: #fff;
+  font-size: max(0.85rem, 0.31em);
+  font-weight: 800;
+  text-shadow: 0 2px 2px #321661;
+  transform: rotate(-2deg);
+}
+
+.welcome-stage {
+  position: relative;
+  isolation: isolate;
+  /* Retain the previous inner gutters so Safi stays the same size. */
+  width: min(450px, calc(100% - 2 * max(18px, 4vw) - 2px));
+  margin-block: clamp(8px, 1.75svh, 24px) clamp(28px, 5.5svh, 64px);
+}
+
+.welcome-stage::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  bottom: -4%;
+  transform: translateX(-50%);
+  width: min(92%, 54svh);
+  height: 12%;
+  border-radius: 50%;
+  border: 2px solid #9cffff;
+  background: radial-gradient(ellipse closest-side, #3ae4ff55, #16cfff11 77%, #77faff88 82%, transparent 87%);
+  box-shadow: 0 0 6px #56ffff, 0 0 22px #16cdff, inset 0 0 12px #00d5ff;
+  pointer-events: none;
+}
+
+.cyber-intro.safi-video {
+  display: block;
+  width: min(100%, 450px);
+  aspect-ratio: 788 / 720;
+  max-height: 53vh;
+  max-height: 53svh;
+  object-fit: contain;
+  border-radius: 14px;
+  background: transparent;
+  pointer-events: none;
+}
+
+.safi-source {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  opacity: 0;
+  pointer-events: none;
+}
+
+.welcome-actions {
+  display: flex;
+  justify-content: center;
   width: 100%;
+}
 
-  &::before,
-  &::after {
-    content: '';
-    position: absolute;
-    top: -4.5px;
-    border: 5px solid transparent;
+.game-button {
+  min-height: 48px;
+  padding: 12px 32px;
+  border: 1px solid #bca4ff;
+  border-radius: 999px;
+  background: linear-gradient(#7848df, #5426ad);
+  color: #fff;
+  font-weight: 750;
+  cursor: pointer;
+}
+
+.game-button:hover {
+  background: linear-gradient(#8956ef, #6333be);
+}
+
+.welcome-actions .game-button {
+  display: inline-flex;
+  width: min(100%, 11.5em);
+  min-height: 2.65em;
+  padding: 0.45em 1em;
+  align-items: center;
+  justify-content: center;
+  gap: 0.55em;
+  border: 2px solid #f4caff;
+  background: linear-gradient(#c385ff, #9447ef 45%, #6c2bce 54%, #5823ba);
+  box-shadow: 0 6px 0 #371580, 0 0 12px #da8cff, 0 0 30px #a143ffcc, inset 0 0 8px #f4c7ff;
+  font-size: clamp(1.15rem, min(6.5vw, 3.5svh), 2rem);
+  font-weight: 850;
+  text-shadow: 0 2px 3px #421780;
+}
+
+.welcome-actions .game-button:hover {
+  filter: brightness(1.12);
+}
+
+.welcome-actions .game-button::before {
+  content: '';
+  width: 0.74em;
+  height: 0.88em;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.welcome-info {
+  position: absolute;
+  z-index: 2;
+  top: max(env(safe-area-inset-top), clamp(12px, 2vw, 32px));
+  right: max(env(safe-area-inset-right), clamp(12px, 2vw, 32px));
+  width: 44px;
+  height: 44px;
+  border: 2px solid #a6caff;
+  border-radius: 50%;
+  background: linear-gradient(#3956ad, #18256b);
+  box-shadow: 0 0 12px #4ebaff77, inset 0 0 8px #91bcff66;
+  color: #fff;
+  font: 800 24px/1 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+.welcome-info-dialog {
+  width: min(88vw, 390px);
+  padding: 22px;
+  border: 2px solid #a886ff;
+  border-radius: 20px;
+  background: #18225a;
+  color: #fff;
+  text-align: left;
+}
+
+.welcome-info-dialog::backdrop {
+  background: #05091bc9;
+}
+
+.welcome-info-dialog h2,
+.welcome-info-dialog h3 {
+  margin: 0 0 6px;
+  color: #9deaff;
+}
+
+.welcome-info-dialog p {
+  margin: 0 0 14px;
+  line-height: 1.5;
+}
+
+@media (min-width: 800px) {
+  .welcome-panel {
+    background-image: url('/src/assets/cyber-city-wide.webp');
   }
 
-  &::before {
-    left: 0;
-    border-left-color: var(--border);
+  .welcome-stage {
+    /* Match the old 1.1fr share of the 1fr + 1.1fr grid after its 36px gap. */
+    width: min(450px, calc((100% - 2 * min(4vw, 42px) - 2px - 36px) * 11 / 21));
   }
-  &::after {
-    right: 0;
-    border-right-color: var(--border);
+}
+
+@media (max-height: 820px) and (min-width: 480px) {
+  .welcome-heading {
+    font-size: 7.2svh;
+  }
+
+  .welcome-stage {
+    margin-block: 1svh 5svh;
+  }
+}
+
+@media (max-height: 560px) {
+  .welcome-panel {
+    padding-block: 1.5svh 3svh;
+  }
+
+  .welcome-heading {
+    font-size: 6.4svh;
+  }
+
+  .welcome-tagline {
+    margin-top: -0.35em;
+    padding-block: 0.15em;
+    font-size: 0.8rem;
+  }
+
+  .welcome-stage {
+    margin-block: 0.5svh 4.5svh;
+  }
+
+  .welcome-actions .game-button {
+    min-height: 44px;
+    padding-block: 0.2em;
+    font-size: 1rem;
+  }
+}
+
+.name-screen {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  place-items: center;
+  align-content: center;
+  min-height: 100vh;
+  min-height: 100dvh;
+  padding: clamp(12px, 2.25svh, 40px) clamp(12px, 4vw, 64px);
+  gap: clamp(14px, 2.5svh, 28px);
+  background: #131b4d url('/src/assets/cyber-city.webp') center / cover no-repeat;
+}
+
+.name-screen .welcome-heading {
+  font-size: clamp(2.25rem, min(12vw, 5.5svh), 3.25rem);
+}
+
+.name-panel {
+  --overlap: min(11svh, 96px);
+  --inset: clamp(14px, 5vw, 32px);
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  width: min(100%, 510px);
+  margin-top: var(--overlap);
+  border: 2px solid transparent;
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at top left, #183b80, #101b53 52%, #100f39) padding-box,
+    linear-gradient(120deg, #8cffff, #3cdfff 36%, #9575ff 72%, #e29aff) border-box;
+  box-shadow: -5px -2px 24px #25eaff66, 6px 6px 28px #aa60ff80, 0 22px 60px #04082599;
+}
+
+.name-safi {
+  display: block;
+  justify-self: center;
+  width: min(70%, 26svh, 225px);
+  height: auto;
+  margin-top: calc(-1 * var(--overlap));
+  filter: drop-shadow(0 5px 14px #32ceff55);
+}
+
+.name-details {
+  padding: 8px var(--inset) 12px;
+  text-align: center;
+  color: #d5ddff;
+  line-height: 1.45;
+}
+
+.name-details h2 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.65rem, 7.8vw, 2.3rem);
+  font-weight: 850;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+}
+
+.name-details h2 span {
+  display: block;
+  color: #73ecff;
+  text-shadow: 0 0 16px #1bddff55;
+}
+
+.name-details p {
+  margin: 0.5em 0 0;
+}
+
+.name-details label {
+  display: block;
+  margin: 1.1em 0 0.4em;
+  text-align: left;
+  color: #fff;
+  font-weight: 750;
+}
+
+.name-field {
+  display: flex;
+  align-items: center;
+  padding-inline: 0.85em;
+  border: 2px solid #5be6ff;
+  border-radius: 16px;
+  background: #080f36;
+  box-shadow: inset 0 2px 10px #040926, 0 0 12px #24ceff40;
+  color: #72efff;
+  font-size: max(1rem, 1.1em);
+  font-weight: 750;
+}
+
+.name-field:focus-within {
+  border-color: #9dffff;
+  box-shadow: 0 0 0 3px #40dfff44, 0 0 20px #24ceff80;
+}
+
+.name-field span {
+  padding-right: 0.7em;
+  border-right: 1px solid #5580af;
+}
+
+.name-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 0 0 0.7em;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+
+.name-field input::placeholder {
+  color: #929fca;
+}
+
+.name-preview {
+  min-height: 1.45em;
+  text-align: left;
+  font-size: 0.9em;
+  overflow-wrap: anywhere;
+}
+
+.name-preview strong {
+  color: #80f5ff;
+}
+
+.name-actions {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-inline: var(--inset);
+  padding-block: clamp(16px, 2.5svh, 28px) clamp(22px, 3svh, 36px);
+  border-top: 1px solid #8aa7fa4d;
+}
+
+.name-actions .game-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5em;
+  padding: 0.65em 0.8em;
+  border-width: 2px;
+  font-size: clamp(1rem, 4.4vw, 1.2rem);
+}
+
+.name-back {
+  width: 36%;
+  border-color: #acbfff;
+  background: transparent;
+}
+
+.name-back:hover {
+  background: #344997;
+}
+
+.name-back::before {
+  content: '';
+  width: 0.48em;
+  height: 0.48em;
+  border: solid currentColor;
+  border-width: 0 0 3px 3px;
+  transform: rotate(45deg);
+}
+
+.name-continue {
+  width: 58%;
+  border-color: #f0c1ff;
+  background: linear-gradient(#bd7cff, #8839eb 48%, #5922b6);
+  box-shadow: 0 5px 0 #361271, 0 0 18px #b650ffa6, inset 0 0 8px #ffcfff80;
+  text-shadow: 0 2px 3px #421780;
+}
+
+.name-continue::before {
+  content: '';
+  width: 0.75em;
+  height: 0.9em;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.name-continue:disabled {
+  background: linear-gradient(#8656c4, #50259a);
+  border-color: #b194ef;
+  box-shadow: 0 4px 0 #31145f;
+  cursor: not-allowed;
+}
+
+@media (max-width: 799px) and (max-height: 720px) {
+  .name-screen {
+    gap: 12px;
+  }
+
+  .name-screen .welcome-heading {
+    font-size: 5svh;
+  }
+
+  .name-safi {
+    width: 22svh;
+  }
+
+  .name-details {
+    padding-block: 4px 8px;
+    font-size: 0.9rem;
+  }
+
+  .name-details label {
+    margin-top: 0.65em;
+  }
+
+  .name-actions {
+    padding-block: 12px 16px;
+  }
+}
+
+@media (min-width: 800px) {
+  .name-screen {
+    gap: clamp(24px, 4.25svh, 52px);
+    padding-inline: 6vw;
+    background-image: url('/src/assets/cyber-city-wide.webp');
+  }
+
+  .name-screen .welcome-heading {
+    width: max(5.2em, 192px);
+    font-size: clamp(2rem, 5.15svh, 3.2rem);
+  }
+
+  .name-screen .welcome-tagline {
+    font-size: max(0.75rem, 0.31em);
+    padding-inline: 0.8em;
+  }
+
+  .name-panel {
+    --overlap: 18%;
+    --inset: clamp(24px, 3vw, 44px);
+    width: min(78%, clamp(594px, 94svh, 780px));
+    margin-top: 0;
+    grid-template-columns: 40% minmax(0, 1fr);
+  }
+
+  .name-safi {
+    place-self: end;
+    width: 122%;
+    margin-bottom: -5%;
+  }
+
+  .name-details {
+    align-self: center;
+    padding: 20px var(--inset) 8px 0;
+    text-align: left;
+    font-size: clamp(0.9375rem, min(1.9vw, 1.8svh), 1.05rem);
+  }
+
+  .name-details h2 {
+    font-size: clamp(1.85rem, min(4vw, 4.3svh), 2.45rem);
+  }
+
+  .name-details label {
+    margin-top: 0.8em;
+  }
+
+  .name-field input {
+    min-height: 44px;
+  }
+
+  .name-actions {
+    padding-block: clamp(12px, 1.8svh, 18px) clamp(16px, 2.25svh, 24px);
+  }
+
+  .name-actions .game-button {
+    min-height: 44px;
+    padding-block: 0.55em;
+  }
+
+  .name-actions .name-back {
+    width: 7.5em;
+    font-size: 1rem;
+  }
+
+  .name-actions .name-continue {
+    width: 11em;
+    font-size: 1.15rem;
   }
 }

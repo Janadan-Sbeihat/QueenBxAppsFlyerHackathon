@@ -1,122 +1,144 @@
-import { useState } from 'react'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import { useRef, useState } from 'react'
 import './App.css'
+import SafiAvatar from './SafiAvatar.jsx'
+import safiName from './assets/safi-name.png'
 
-function App() {
-  const [count, setCount] = useState(0)
-
+function GameHeading() {
   return (
-    <>
-      <section id="center">
-        <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
-        </div>
-        <div>
-          <h1>Get started</h1>
-          <p>
-            Edit <code>src/App.jsx</code> and save to test <code>HMR</code>
-          </p>
-        </div>
-        <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </section>
-
-      <div className="ticks"></div>
-
-      <section id="next-steps">
-        <div id="docs">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#documentation-icon"></use>
-          </svg>
-          <h2>Documentation</h2>
-          <p>Your questions, answered</p>
-          <ul>
-            <li>
-              <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
-                Explore Vite
-              </a>
-            </li>
-            <li>
-              <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
-                Learn more
-              </a>
-            </li>
-          </ul>
-        </div>
-        <div id="social">
-          <svg className="icon" role="presentation" aria-hidden="true">
-            <use href="/icons.svg#social-icon"></use>
-          </svg>
-          <h2>Connect with us</h2>
-          <p>Join the Vite community</p>
-          <ul>
-            <li>
-              <a href="https://github.com/vitejs/vite" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#github-icon"></use>
-                </svg>
-                GitHub
-              </a>
-            </li>
-            <li>
-              <a href="https://chat.vite.dev/" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#discord-icon"></use>
-                </svg>
-                Discord
-              </a>
-            </li>
-            <li>
-              <a href="https://x.com/vite_js" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#x-icon"></use>
-                </svg>
-                X.com
-              </a>
-            </li>
-            <li>
-              <a href="https://bsky.app/profile/vite.dev" target="_blank">
-                <svg
-                  className="button-icon"
-                  role="presentation"
-                  aria-hidden="true"
-                >
-                  <use href="/icons.svg#bluesky-icon"></use>
-                </svg>
-                Bluesky
-              </a>
-            </li>
-          </ul>
-        </div>
-      </section>
-
-      <div className="ticks"></div>
-      <section id="spacer"></section>
-    </>
+    <header className="welcome-heading">
+      <div className="welcome-crest">
+        <svg className="welcome-lock" aria-hidden="true" viewBox="0 0 24 24">
+          <path d="M6 11V8a6 6 0 0 1 12 0v3" fill="none" stroke="#c7faff" strokeWidth="3" />
+          <rect x="3" y="9" width="18" height="14" rx="3" fill="#ffd85b" />
+          <path d="M12 15v3" stroke="#543778" strokeWidth="3" strokeLinecap="round" />
+        </svg>
+        <h1 id="game-title">Cyber<br />Escape</h1>
+      </div>
+      <p className="welcome-tagline">A Safe Internet Adventure</p>
+    </header>
   )
 }
 
-export default App
+export default function App() {
+  const [showNameScreen, setShowNameScreen] = useState(false)
+  const [nickname, setNickname] = useState('')
+  const [confirmed, setConfirmed] = useState(false)
+  const startButton = useRef(null)
+  const infoDialog = useRef(null)
+  const playerName = nickname.trim()
+
+  function returnToWelcome() {
+    setConfirmed(false)
+    setShowNameScreen(false)
+    requestAnimationFrame(() => startButton.current?.focus())
+  }
+
+  function confirmName(event) {
+    event.preventDefault()
+    if (playerName) setConfirmed(true)
+  }
+
+  if (showNameScreen) {
+    return (
+      <main className="name-screen">
+        <GameHeading />
+
+        <form className="name-panel" aria-labelledby="name-title" onSubmit={confirmName}>
+          <img className="name-safi" src={safiName} alt="" width="1278" height="1230" />
+
+          <div className="name-details">
+            <h2 id="name-title">Choose your <span>player name</span></h2>
+            <p>Pick a nickname for your adventure.</p>
+
+            <label htmlFor="nickname">Nickname</label>
+            <div className="name-field">
+              <span>Cyber</span>
+              <input
+                id="nickname"
+                autoFocus
+                autoComplete="off"
+                maxLength={20}
+                value={nickname}
+                onChange={(event) => {
+                  setNickname(event.target.value)
+                  setConfirmed(false)
+                }}
+                placeholder="e.g. Luna"
+              />
+            </div>
+
+            <p className="name-preview" role="status">
+              {playerName && (
+                <>
+                  {confirmed ? 'Name confirmed! ' : 'Your player name: '}
+                  <strong>Cyber {playerName}</strong>
+                </>
+              )}
+            </p>
+          </div>
+
+          <div className="name-actions">
+            <button className="game-button name-back" type="button" onClick={returnToWelcome}>
+              Back
+            </button>
+            <button className="game-button name-continue" type="submit" disabled={!playerName}>
+              Continue
+            </button>
+          </div>
+        </form>
+      </main>
+    )
+  }
+
+  return (
+    <main>
+      <section className="welcome-panel" aria-labelledby="game-title">
+        <button
+          className="welcome-info"
+          type="button"
+          aria-label="About Cyber Escape"
+          aria-haspopup="dialog"
+          onClick={() => infoDialog.current.showModal()}
+        >
+          i
+        </button>
+
+        <GameHeading />
+
+        <div className="welcome-stage">
+          <SafiAvatar />
+        </div>
+
+        <div className="welcome-actions">
+          <button
+            ref={startButton}
+            className="game-button"
+            type="button"
+            onClick={() => setShowNameScreen(true)}
+          >
+            Start Game
+          </button>
+        </div>
+
+        <dialog
+          ref={infoDialog}
+          className="welcome-info-dialog"
+          aria-labelledby="welcome-info-title"
+        >
+          <h2 id="welcome-info-title">About Cyber Escape</h2>
+          <p>Solve puzzles and learn how to stay safe online.</p>
+
+          <h3>Meet Safi</h3>
+          <p>
+            I’m Safi, your robot guide! I’ll be with you on every mission
+            and help you make safe choices online.
+          </p>
+
+          <form method="dialog">
+            <button className="game-button">Got it!</button>
+          </form>
+        </dialog>
+      </section>
+    </main>
+  )
+}
