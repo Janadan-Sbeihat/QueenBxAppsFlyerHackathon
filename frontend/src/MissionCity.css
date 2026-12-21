@@ -1,0 +1,71 @@
+.mission-map-city {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    url('./assets/mission-map/stars.svg') center -3svh / max(55%, 610px) auto repeat-x,
+    radial-gradient(ellipse 66% 21% at 50% 61%, #ff81df 0%, #f855ff99 40%, transparent 100%),
+    linear-gradient(#030724, #0c206c 26%, #243bca 45%, #803fe7 61%, #27137b 77%, #07133c);
+}
+
+.mission-map-city::before,
+.mission-map-city::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+}
+
+/* Keep the original distant buildings in the glow behind the sharper skyline. */
+.mission-map-city::before {
+  background: url('./assets/cyber-city-wide.webp') center / 100% 100% no-repeat;
+  opacity: .28;
+  mask-image: linear-gradient(transparent 22%, black 54%, black 68%, transparent 79%);
+}
+
+.mission-city-skyline {
+  position: absolute;
+  bottom: 20%;
+  width: 100%;
+  height: 58%;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+.mission-city-windows {
+  opacity: .6;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mission-city-windows {
+    animation: mission-city-light var(--period) ease-in-out infinite;
+  }
+}
+
+@keyframes mission-city-light {
+  0%, 16%, 100% { opacity: .38; }
+  7% { opacity: 1; }
+}
+
+.mission-map-city::after {
+  background:
+    url('./assets/mission-map/terrain.svg') center bottom / 100% 45% no-repeat,
+    linear-gradient(transparent 50%, #0b165529 63%, #040b39ba 77%);
+}
+
+@media (max-width: 880px), (max-aspect-ratio: 6/5) {
+  .mission-map-city {
+    position: fixed;
+  }
+
+  .mission-map-city::before {
+    background-image: url('./assets/cyber-city.webp');
+    background-size: cover;
+  }
+
+  .mission-city-skyline {
+    width: clamp(100%, 90svh, 149%);
+    height: 50%;
+  }
+}

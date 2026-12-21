@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 180 140">
+  <defs>
+    <linearGradient id="case" x2=".55" y2="1">
+      <stop stop-color="#edfcff"/><stop offset=".16" stop-color="#71d9ff"/>
+      <stop offset=".65" stop-color="#487cf6"/><stop offset="1" stop-color="#25329b"/>
+    </linearGradient>
+    <linearGradient id="glass" x2=".6" y2="1">
+      <stop stop-color="#1754b9"/><stop offset=".62" stop-color="#05174b"/><stop offset="1" stop-color="#092e79"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#befdff"/><stop offset=".48" stop-color="#51beff"/><stop offset="1" stop-color="#3357e5"/>
+    </linearGradient>
+    <radialGradient id="ocean" cx=".4" cy=".34" r=".7">
+      <stop stop-color="#4dfaff"/><stop offset=".68" stop-color="#0088ef"/><stop offset="1" stop-color="#2348c7"/>
+    </radialGradient>
+  </defs>
+  <g stroke-linejoin="round" stroke-width="3">
+    <rect x="19" y="7" width="142" height="102" rx="11" fill="#101e68" stroke="#203886"/>
+    <rect x="19" y="4" width="142" height="102" rx="11" fill="url(#case)" stroke="#acfcff"/>
+    <rect x="26" y="11" width="128" height="89" rx="6" fill="url(#glass)" stroke="#102060"/>
+    <path d="M29 18q0-4 5-4h72L29 89z" fill="#56c6ff" opacity=".16"/>
+    <circle cx="90" cy="7.5" r="2" fill="#163781"/>
+    <g fill="none" stroke-linecap="round" stroke="#80ffff">
+      <circle cx="90" cy="55" r="34" stroke="#00ceff" stroke-width="7" opacity=".4"/>
+      <circle cx="90" cy="55" r="33" fill="url(#ocean)" stroke="#b0ffff" stroke-width="4"/>
+      <ellipse cx="90" cy="55" rx="15" ry="33"/>
+      <path d="M57 55h66M63 37q27 11 54 0M63 73q27-11 54 0M90 22v66"/>
+      <path d="M38 41v-15h14m90 43v15h-14" stroke-width="2"/>
+    </g>
+    <path d="M3 126v4q1 7 11 7h152q10 0 11-7v-4" fill="url(#edge)" stroke="#2340a6"/>
+    <path d="M22 105h136l19 20q1 3-5 3H8q-6 0-5-3z" fill="url(#case)" stroke="#aceaff"/>
+    <path d="M33 108h114l10 11H23z" fill="#172d81"/>
+    <path d="M32 113h116m-108-5-6 11m18-11-4 11m16-11-2 11m15-11v11m13-11v11m13-11v11m13-11 2 11m10-11 4 11m8-11 6 11" fill="none" stroke="#5c9ffd" stroke-width="1.5"/>
+    <path d="M73 121h34l3 5H70z" fill="#b4edff"/>
+    <path d="M66 129h48l-5 4H71z" fill="#203493"/>
+  </g>
+</svg>

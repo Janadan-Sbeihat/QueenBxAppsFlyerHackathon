@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900">
+  <!-- Follow the old rooflines and continue the existing sky through the gaps. -->
+  <defs>
+    <filter id="blend"><feGaussianBlur stdDeviation="4"/></filter>
+    <mask id="roofs">
+      <path filter="url(#blend)" fill="white" d="M-20 245L62 261 70 209H93L107 290H116V366L152 381V427H161V385H170V351L182 310H207L216 349V386H223V411H232V397H264V413H275V259L301 254H327L331 207H354L361 256 395 268V446H399V403H493V471H508V434H517V404H523L526 371H548L561 432H584V495H593L604 475H627L635 499H665V525H711V546H771V526H797V510H842V529H847V490H904V507H948V459H971L978 415H1000L1010 459H1026V476H1037V425H1110V470H1138V378H1174L1185 311H1207L1219 376H1256V474H1262V435H1277V414H1317V437H1325V399H1333L1343 332H1365L1375 399H1420V348H1431L1443 273H1465L1478 347H1489V395H1492V338L1544 326V232L1620 220V720H-20Z"/>
+    </mask>
+    <linearGradient id="sides" x2="0" y2="1">
+      <stop offset=".23" stop-color="#192da6"/>
+      <stop offset=".30" stop-color="#2c35c1"/>
+      <stop offset=".36" stop-color="#533de1"/>
+      <stop offset=".43" stop-color="#8847fa"/>
+      <stop offset=".52" stop-color="#b15cff"/>
+      <stop offset=".62" stop-color="#ce73ff"/>
+    </linearGradient>
+    <linearGradient id="center" x2="0" y2="1">
+      <stop offset=".23" stop-color="#11289a"/>
+      <stop offset=".30" stop-color="#1932b1"/>
+      <stop offset=".36" stop-color="#263fc8"/>
+      <stop offset=".43" stop-color="#3d4de7"/>
+      <stop offset=".50" stop-color="#6f59fb"/>
+      <stop offset=".56" stop-color="#aa5efe"/>
+      <stop offset=".62" stop-color="#ce73ff"/>
+    </linearGradient>
+    <linearGradient id="falloff">
+      <stop offset=".12"/>
+      <stop offset=".43" stop-color="white"/>
+      <stop offset=".54" stop-color="white"/>
+      <stop offset=".86"/>
+    </linearGradient>
+    <mask id="haze"><rect width="1600" height="900" fill="url(#falloff)"/></mask>
+  </defs>
+  <g mask="url(#roofs)">
+    <rect width="1600" height="900" fill="url(#sides)"/>
+    <rect width="1600" height="900" fill="url(#center)" mask="url(#haze)"/>
+  </g>
+</svg>

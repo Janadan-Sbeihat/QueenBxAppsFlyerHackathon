@@ -1,0 +1,34 @@
+.back-button {
+  position: absolute;
+  z-index: 2;
+  top: max(22px, env(safe-area-inset-top));
+  left: max(26px, env(safe-area-inset-left));
+  display: grid;
+  place-items: center;
+  width: 54px;
+  aspect-ratio: 1;
+  padding: 0;
+  color: white;
+  border: 2px solid #8cbdff;
+  border-radius: 50%;
+  background: linear-gradient(#364caa, #202c79);
+  box-shadow: inset 0 2px 8px #9bc8ff55, 0 0 16px #39a7ff5c;
+  cursor: pointer;
+}
+
+.back-button:hover {
+  filter: brightness(1.16);
+}
+
+.back-button:focus-visible {
+  outline: 3px solid #8beaff;
+  outline-offset: 4px;
+}
+
+@media (max-width: 700px) {
+  .back-button {
+    top: max(16px, env(safe-area-inset-top));
+    left: max(16px, env(safe-area-inset-left));
+    width: 46px;
+  }
+}

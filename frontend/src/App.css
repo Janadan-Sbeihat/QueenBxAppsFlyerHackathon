@@ -264,6 +264,7 @@
 }
 
 .name-screen {
+  position: relative;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   place-items: center;
@@ -391,8 +392,7 @@
   grid-column: 1 / -1;
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  justify-content: center;
   margin-inline: var(--inset);
   padding-block: clamp(16px, 2.5svh, 28px) clamp(22px, 3svh, 36px);
   border-top: 1px solid #8aa7fa4d;
@@ -406,25 +406,6 @@
   padding: 0.65em 0.8em;
   border-width: 2px;
   font-size: clamp(1rem, 4.4vw, 1.2rem);
-}
-
-.name-back {
-  width: 36%;
-  border-color: #acbfff;
-  background: transparent;
-}
-
-.name-back:hover {
-  background: #344997;
-}
-
-.name-back::before {
-  content: '';
-  width: 0.48em;
-  height: 0.48em;
-  border: solid currentColor;
-  border-width: 0 0 3px 3px;
-  transform: rotate(45deg);
 }
 
 .name-continue {
@@ -536,13 +517,68 @@
     padding-block: 0.55em;
   }
 
-  .name-actions .name-back {
-    width: 7.5em;
-    font-size: 1rem;
-  }
-
   .name-actions .name-continue {
     width: 11em;
     font-size: 1.15rem;
+  }
+}
+
+.welcome-panel,
+.name-screen {
+  isolation: isolate;
+}
+
+/* Match the original cover crop so the skyline ends at the painted ground. */
+.intro-skyline {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  container-type: size;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.intro-skyline .mission-map-city {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: max(100%, 100cqh * 800 / 1422);
+  aspect-ratio: 800 / 1422;
+  background: none;
+  clip-path: polygon(0 0, 100% 0, 100% 71.5%, 88% 69.4%, 67% 68.4%,
+    50% 67.5%, 33% 68.2%, 12% 70.5%, 0 71.5%);
+}
+
+.intro-skyline .mission-map-city::before {
+  background: url('./assets/intro-buildings-portrait.svg') center / 100% 100% no-repeat;
+  mask-image: none;
+  opacity: 1;
+}
+
+.intro-skyline .mission-map-city::after {
+  content: none;
+}
+
+.intro-skyline .mission-city-skyline {
+  width: 105cqw;
+  height: 53%;
+  bottom: 27%;
+}
+
+@media (min-width: 800px) {
+  .intro-skyline .mission-map-city {
+    width: max(100%, 100cqh * 16 / 9);
+    aspect-ratio: 16 / 9;
+    clip-path: polygon(0 0, 100% 0, 100% 74%, 84% 72.6%, 65% 72.3%,
+      50% 71.1%, 34% 72.9%, 13% 73.5%, 0 74.3%);
+  }
+
+  .intro-skyline .mission-map-city::before {
+    background-image: url('./assets/intro-buildings-wide.svg');
+  }
+
+  .intro-skyline .mission-city-skyline {
+    width: 100cqw;
+    bottom: 25%;
   }
 }

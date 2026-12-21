@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 450">
+  <defs>
+    <radialGradient id="light">
+      <stop stop-color="#62deff" stop-opacity=".7"/><stop offset="1" stop-color="#328aff" stop-opacity="0"/>
+    </radialGradient>
+    <g id="star">
+      <circle r="9" fill="url(#light)"/>
+      <path d="M0-5Q1 0 4 0Q0 1 0 5Q-1 0-4 0Q0-1 0-5" fill="#d2faff"/>
+    </g>
+  </defs>
+  <use href="#star" x="204" y="116"/>
+  <use href="#star" x="503" y="222"/>
+  <use href="#star" transform="translate(74 261) scale(.65)"/>
+  <use href="#star" transform="translate(658 68) scale(.65)"/>
+  <use href="#star" transform="translate(351 373) scale(.7)"/>
+  <path d="M65 44h1m62 80h1m34 193h1m110-259h1m52 144h1m93-25h1m12 117h1m69 97h1m74-333h1m42 94h1m32 147h1m-56 47h1" stroke="#9beaff" stroke-width="1.6" stroke-linecap="round"/>
+  <path d="M24 129h1m70 44h1m12 83h1m35-244h1m34 195h1m89 71h1m16-171h1m54-87h1m12 254h1m38 46h1m14-222h1m98-55h1m25 102h1m32 64h1m71-109h1m42 102h1m14 207h1M37 312h1m74 76h1m103 20h1m312-86h1m-85 75h1" stroke="#88eaff" stroke-width="2" stroke-linecap="round" opacity=".68"/>
+</svg>

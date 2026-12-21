@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 1422">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1422" gradientUnits="userSpaceOnUse">
+      <stop offset=".18" stop-color="#1733a5"/>
+      <stop offset=".25" stop-color="#233abd"/>
+      <stop offset=".30" stop-color="#373dce"/>
+      <stop offset=".36" stop-color="#684cf0"/>
+      <stop offset=".42" stop-color="#8959fc"/>
+      <stop offset=".48" stop-color="#a66bff"/>
+      <stop offset=".56" stop-color="#d17fff"/>
+    </linearGradient>
+    <filter id="blend"><feGaussianBlur stdDeviation="7"/></filter>
+  </defs>
+  <path filter="url(#blend)" fill="url(#sky)" d="M-30 235H37V286L82 308 69 552H160V670H166V555L174 507H211L230 602H255V704L260 686H297L304 717H330V765H363V794H370V763H391V741H429V700H496V691H501V651H516L533 577H568L580 652H585V591H676V671H678V515H726L732 404H776L784 502H830V1070H-30Z"/>
+</svg>

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 400" preserveAspectRatio="none">
+  <defs>
+    <linearGradient id="hill" x2=".25" y2="1">
+      <stop stop-color="#1c3498"/><stop offset="1" stop-color="#050e3c"/>
+    </linearGradient>
+    <linearGradient id="shadow" x2="0" y2="1">
+      <stop stop-color="#0b1853"/><stop offset="1" stop-color="#040d2d"/>
+    </linearGradient>
+    <linearGradient id="grid" x2="0" y2="1">
+      <stop stop-color="#3785ff" stop-opacity="0"/><stop offset=".42" stop-color="#366dff" stop-opacity=".26"/>
+      <stop offset="1" stop-color="#427dff" stop-opacity=".15"/>
+    </linearGradient>
+    <linearGradient id="violet">
+      <stop stop-color="#4540ff" stop-opacity="0"/>
+      <stop offset=".42" stop-color="#8751ff"/>
+      <stop offset=".7" stop-color="#dc78ff"/>
+      <stop offset="1" stop-color="#6431ff" stop-opacity="0"/>
+    </linearGradient>
+    <filter id="glow" x="-25%" y="-50%" width="150%" height="200%">
+      <feGaussianBlur stdDeviation="4"/>
+    </filter>
+    <g id="ridges" fill="none" stroke="url(#violet)" stroke-linejoin="round">
+      <path d="M-20 122L49 93 118 114 246 165"/>
+      <path d="M943 157L988 141 1045 151 1147 86 1189 98 1300 47 1339 62 1416 13 1460 28"/>
+      <path d="M1108 177L1206 145 1243 149 1370 93 1440 102"/>
+    </g>
+  </defs>
+  <path fill="url(#hill)" d="M-20 122L49 93 118 114 246 165 314 153 382 175 586 194 810 183 943 157 988 141 1045 151 1147 86 1189 98 1300 47 1339 62 1416 13 1460 28V400H-20Z"/>
+  <path fill="#0c1249" d="M49 93l69 21 128 51-142-20zM314 153l68 22-106-6zM1147 86l42 12-108 55zM1300 47l39 15-168 85zM1416 13l44 15v98l-158-10z"/>
+  <path fill="#18226d" d="M988 141l57 10-120 26zM1300 47l-129 100-126 4 144-53z"/>
+  <path fill="url(#shadow)" d="M0 134L108 140 190 158 330 174 457 173 673 192 883 178 964 166 1108 177 1206 145 1243 149 1370 93 1440 102V400H0Z"/>
+  <path fill="#101d5e" d="M0 134L108 140 190 158 0 174zM1370 93l-127 56-55 21 94-15zM1206 145l-98 32 135-28z"/>
+  <path fill="#070e38" d="M1440 102l-70-9-73 65-204 39 347-21z"/>
+  <use href="#ridges" filter="url(#glow)" stroke-width="6" opacity=".85"/>
+  <use href="#ridges" stroke-width="1.6"/>
+  <path stroke="url(#grid)" fill="none" stroke-width="1.2" d="M0 198H1440M0 209H1440M0 225H1440M0 246H1440M0 273H1440M0 310H1440M0 360H1440
+  M720 162L-1600 400M720 162L-1200 400M720 162L-800 400M720 162L-450 400M720 162L-160 400M720 162L60 400M720 162L240 400M720 162L410 400M720 162L570 400M720 162V400M720 162L870 400M720 162L1030 400M720 162L1200 400M720 162L1380 400M720 162L1600 400M720 162L1890 400M720 162L2240 400M720 162L2640 400M720 162L3040 400"/>
+</svg>

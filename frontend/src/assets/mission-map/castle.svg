@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 216 192">
+  <defs>
+    <linearGradient id="stone" x2="0" y2="1">
+      <stop stop-color="#9ecaff"/><stop offset=".28" stop-color="#5685f8"/>
+      <stop offset=".72" stop-color="#2751ce"/><stop offset="1" stop-color="#202a84"/>
+    </linearGradient>
+    <linearGradient id="trim" x2=".3" y2="1">
+      <stop stop-color="#fff"/><stop offset=".3" stop-color="#a8daff"/><stop offset="1" stop-color="#427aff"/>
+    </linearGradient>
+    <linearGradient id="flag" x2=".4" y2="1">
+      <stop stop-color="#ffaaff"/><stop offset=".45" stop-color="#c559ff"/><stop offset="1" stop-color="#6203df"/>
+    </linearGradient>
+    <linearGradient id="door" x2="0" y2="1">
+      <stop stop-color="#0464fb"/><stop offset=".65" stop-color="#14ddff"/><stop offset="1" stop-color="#fff"/>
+    </linearGradient>
+    <g id="tower" stroke-width="3">
+      <path d="M6 34h43v75H6z" fill="url(#stone)" stroke="#18298d"/>
+      <path d="M35 35h14v74H35z" fill="#1c36ae"/>
+      <path d="M10 44v58" stroke="#90dcff"/>
+      <path d="M7 46h40M8 82h40M27 82v10M9 92h39M35 46v36" stroke="#2439a0" stroke-width="2"/>
+      <path d="M2 25V3h11v10h9V3h11v10h9V3h11v22l-5 11H7z" fill="url(#trim)" stroke="#2b40a3"/>
+      <path d="M2 24h51l-5 12H7z" fill="url(#stone)" stroke="#7fbaff"/>
+      <path d="M18 71V56a5 5 0 0 1 10 0v15z" fill="#fff279" stroke="#2031a1"/>
+      <path d="M4 100h47l3 12H1z" fill="url(#stone)" stroke="#528afb"/>
+      <path d="M3 4h9m11 0h9m11 0h9M4 24h47" stroke="#fff9bd"/>
+    </g>
+  </defs>
+  <g stroke-linejoin="round">
+    <path d="M108 9v55" stroke="#feb342" stroke-width="6"/>
+    <path d="M108 9v55" stroke="#ffffab" stroke-width="2"/>
+    <path d="M111 11c22-14 33 11 58 1l-12 16 11 12c-26 9-33-14-57-1z" fill="url(#flag)" stroke="#701cb8" stroke-width="3"/>
+    <path d="M113 12c19-11 29 10 50 3" stroke="#ffc6ff" stroke-width="3" fill="none"/>
+    <circle cx="108" cy="7" r="5" fill="#fff68a" stroke="#ffac2a" stroke-width="2"/>
+    <use href="#tower" transform="translate(71 47) scale(1.35 1.08)"/>
+    <path d="M50 102h14V90h14v12h14V90h12v12h10V90h12v12h12V90h14v12h14v75H50z" fill="url(#stone)" stroke="#283f9b" stroke-width="3"/>
+    <path d="M50 113h117m-116 16h114m-114 15h114m-114 15h114M71 114v15m74-15v15m-74 15v15m74-15v15" stroke="#2341b5" stroke-width="2"/>
+    <path d="M81 178v-40a27 27 0 0 1 54 0v40" fill="#0a66fa" stroke="url(#trim)" stroke-width="8"/>
+    <path d="M87 178v-38a21 21 0 0 1 42 0v38" fill="url(#door)" stroke="#8fffff" stroke-width="5"/>
+    <path d="M73 183h70m-64-6h58" stroke="#9cfbff" stroke-width="5"/>
+    <path d="M108 88l5 10 11 2-8 8 2 11-10-5-10 5 2-11-8-8 11-2z" fill="#ffe653" stroke="#fff9a8" stroke-width="2"/>
+    <use href="#tower" x="14" y="64"/>
+    <use href="#tower" transform="translate(202 64) scale(-1 1)"/>
+  </g>
+</svg>

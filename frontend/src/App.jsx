@@ -1,10 +1,23 @@
 import { useRef, useState } from 'react'
+import BackButton from './BackButton.jsx'
 import './App.css'
 import SafiAvatar from './SafiAvatar.jsx'
 import safiName from './assets/safi-name.png'
 import MissionMap from './MissionMap.jsx'
+import MissionCity from './MissionCity.jsx'
 import Mission1 from './Mission1.jsx'
 import Mission2 from './Mission2.jsx'
+import { loadCompletedMissionIds, saveCompletedMissionIds } from './missionProgress.js'
+
+const missionScreens = { 1: Mission1, 2: Mission2 }
+
+function IntroSkyline() {
+  return (
+    <div className="intro-skyline" aria-hidden="true">
+      <MissionCity />
+    </div>
+  )
+}
 
 function GameHeading() {
   return (
@@ -28,7 +41,7 @@ export default function App() {
   const [nickname, setNickname] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [activeMission, setActiveMission] = useState(0)
-  const [unlockedMission, setUnlockedMission] = useState(1)
+  const [completedMissionIds, setCompletedMissionIds] = useState(loadCompletedMissionIds)
 
   const startButton = useRef(null)
   const infoDialog = useRef(null)
@@ -49,32 +62,52 @@ export default function App() {
     setShowMissionMap(true)
   }
 
-  function completeMission1() {
-    setUnlockedMission(2)
+  function returnToMissionMap() {
     setActiveMission(0)
   }
 
-  if (activeMission === 1) {
-    return <Mission1 onBack={() => setActiveMission(0)} onComplete={completeMission1} />
+  function recordSuccess() {
+    if (completedMissionIds.includes(activeMission)) return
+
+    const updated = [...completedMissionIds, activeMission]
+    setCompletedMissionIds(updated)
+    saveCompletedMissionIds(updated)
   }
 
-  if (activeMission === 2) {
-    return <Mission2 onBack={() => setActiveMission(0)} onComplete={() => setActiveMission(0)} />
+  function selectMission(id) {
+    if (missionScreens[id]) setActiveMission(id)
+    else infoDialog.current.showModal()
+  }
+
+  const ActiveMission = missionScreens[activeMission]
+  if (ActiveMission) {
+    return <ActiveMission onBack={returnToMissionMap} onSuccess={recordSuccess} />
   }
 
   if (showMissionMap) {
     return (
-      <MissionMap
-        onBack={() => setShowMissionMap(false)}
-        unlockedMission={unlockedMission}
-        onSelectMission={setActiveMission}
-      />
+      <>
+        <MissionMap
+          onBack={() => setShowMissionMap(false)}
+          completedMissionIds={completedMissionIds}
+          onSelectMission={selectMission}
+        />
+        <dialog ref={infoDialog} className="welcome-info-dialog" aria-labelledby="unavailable-title">
+          <h2 id="unavailable-title">Mission unlocked!</h2>
+          <p>This challenge isn’t available yet. You can replay any completed mission.</p>
+          <form method="dialog">
+            <button className="game-button">Got it!</button>
+          </form>
+        </dialog>
+      </>
     )
   }
 
   if (showNameScreen) {
     return (
       <main className="name-screen">
+        <IntroSkyline />
+        <BackButton onBack={returnToWelcome} />
         <GameHeading />
 
         <form className="name-panel" aria-labelledby="name-title" onSubmit={confirmName}>
@@ -119,14 +152,6 @@ export default function App() {
 
           <div className="name-actions">
             <button
-              className="game-button name-back"
-              type="button"
-              onClick={returnToWelcome}
-            >
-              Back
-            </button>
-
-            <button
               className="game-button name-continue"
               type="submit"
               disabled={!playerName}
@@ -142,6 +167,7 @@ export default function App() {
   return (
     <main>
       <section className="welcome-panel" aria-labelledby="game-title">
+        <IntroSkyline />
         <button
           className="welcome-info"
           type="button"
