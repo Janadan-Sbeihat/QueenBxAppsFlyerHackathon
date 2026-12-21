@@ -97,7 +97,7 @@ function MapHeader({ onBack, completed }) {
   )
 }
 
-export default function MissionMap({ onBack, onSelectMission, completedMissionIds = [] }) {
+export default function MissionMap({ onBack, onSelectMission, completedMissionIds = [], badgeNotice = null }) {
   const completed = new Set(completedMissionIds)
   const nextMission = missions.find(({ id }) => !completed.has(id))
 
@@ -105,6 +105,7 @@ export default function MissionMap({ onBack, onSelectMission, completedMissionId
     <main className="mission-map">
       <MissionCity />
       <MapHeader onBack={onBack} completed={completed.size} />
+      {badgeNotice}
       <div className="mission-map-route">
         <svg className="mission-map-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
           {segments.map(({ id, desktop, mobile }) => (

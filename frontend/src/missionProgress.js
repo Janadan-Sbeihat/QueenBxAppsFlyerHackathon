@@ -1,5 +1,6 @@
 const storageKey = 'cyber-escape.completedMissionIds'
 const playerKey = 'cyber-escape.player'
+const badgeNoticeKey = 'cyber-escape.badgeNoticeShown'
 
 // Local copy of progress, used when the backend is unreachable.
 export function loadCompletedMissionIds() {
@@ -18,6 +19,30 @@ export function saveCompletedMissionIds(ids) {
     localStorage.setItem(storageKey, JSON.stringify(ids))
   } catch {
     // The app still tracks progress in memory if browser storage is unavailable.
+  }
+}
+
+function readShownBadgeNotices() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(badgeNoticeKey))
+    return Array.isArray(saved) ? saved.filter(key => typeof key === 'string') : []
+  } catch {
+    return []
+  }
+}
+
+// The reward notice is shown once for each player, on the return from their first Mission 2 clear.
+export function hasShownBadgeNotice(playerKey) {
+  return readShownBadgeNotices().includes(playerKey)
+}
+
+export function markBadgeNoticeShown(playerKey) {
+  try {
+    const shown = readShownBadgeNotices()
+    if (!shown.includes(playerKey)) shown.push(playerKey)
+    localStorage.setItem(badgeNoticeKey, JSON.stringify(shown))
+  } catch {
+    // A missing write still lets this visit show the notice once in memory.
   }
 }
 

@@ -8,7 +8,7 @@ function LockIcon() {
   return <svg className="mission-symbol lock-symbol" viewBox="0 0 64 64" aria-hidden="true"><path d="M17 27v-9a15 15 0 0 1 30 0v9" fill="none" stroke="currentColor" strokeWidth="7"/><rect x="9" y="25" width="46" height="35" rx="8" fill="currentColor"/><circle cx="32" cy="41" r="4" fill="#1253a1"/><path d="m30 44 4 0 2 8h-8z" fill="#1253a1"/></svg>
 }
 
-export default function Mission2({ onBack, onResult }) {
+export default function Mission2({ onBack, onResult, onReturnToMap }) {
   const [choice, setChoice] = useState('')
   const [checked, setChecked] = useState(false)
   const correct = choice === passwords[2]
@@ -26,7 +26,7 @@ export default function Mission2({ onBack, onResult }) {
         {passwords.map((password) => <button key={password} type="button" role="radio" aria-checked={choice === password} disabled={checked} className={`password-option ${choice === password ? 'chosen' : ''} ${checked && password === passwords[2] ? 'correct' : ''} ${checked && choice === password && password !== passwords[2] ? 'incorrect' : ''}`} onClick={() => setChoice(password)}><span className="radio-mark">{checked && password === passwords[2] ? '✓' : choice === password ? '•' : ''}</span><span>{password}</span></button>)}
       </div>
       {checked && <aside className={`mission-feedback password-feedback ${correct ? 'success' : 'retry'}`} role="status"><strong>{correct ? 'Excellent choice!' : 'Try again.'}</strong><span>{correct ? 'This password is long and mixes letters, numbers, and symbols. It avoids personal details.' : 'Names and dates can be guessed. Look for a longer mix of letters, numbers, and symbols.'}</span></aside>}
-      <div className="mission-actions">{!checked ? <button className="mission-next" type="button" disabled={!choice} onClick={checkAnswer}>Check answer</button> : <button className="mission-next" type="button" onClick={correct ? onBack : () => setChecked(false)}>Next</button>}</div>
+      <div className="mission-actions">{!checked ? <button className="mission-next" type="button" disabled={!choice} onClick={checkAnswer}>Check answer</button> : <button className="mission-next" type="button" onClick={correct ? (onReturnToMap ?? onBack) : () => setChecked(false)}>{correct ? 'Return to Map' : 'Next'}</button>}</div>
     </section>
   </main>
 }
