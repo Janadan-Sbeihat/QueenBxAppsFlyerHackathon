@@ -13,7 +13,7 @@ function BirthdayPhoto() {
   return <div className="birthday-photo" role="img" aria-label="A happy puppy beside a birthday cake"><span className="photo-sun">✦</span><span className="birthday-dog">🐶</span><span className="birthday-cake">🎂</span><span className="photo-confetti">✦ ✧ ✦</span></div>
 }
 
-export default function Mission1({ onBack, onSuccess }) {
+export default function Mission1({ onBack, onResult }) {
   const [selected, setSelected] = useState([])
   const [checked, setChecked] = useState(false)
   const toggle = (detail) => {
@@ -25,7 +25,7 @@ export default function Mission1({ onBack, onSuccess }) {
 
   function checkChoices() {
     setChecked(true)
-    if (allCorrect) onSuccess()
+    onResult(allCorrect)
   }
 
   return <main className="mission-screen">

@@ -8,14 +8,14 @@ function LockIcon() {
   return <svg className="mission-symbol lock-symbol" viewBox="0 0 64 64" aria-hidden="true"><path d="M17 27v-9a15 15 0 0 1 30 0v9" fill="none" stroke="currentColor" strokeWidth="7"/><rect x="9" y="25" width="46" height="35" rx="8" fill="currentColor"/><circle cx="32" cy="41" r="4" fill="#1253a1"/><path d="m30 44 4 0 2 8h-8z" fill="#1253a1"/></svg>
 }
 
-export default function Mission2({ onBack, onSuccess }) {
+export default function Mission2({ onBack, onResult }) {
   const [choice, setChoice] = useState('')
   const [checked, setChecked] = useState(false)
   const correct = choice === passwords[2]
 
   function checkAnswer() {
     setChecked(true)
-    if (correct) onSuccess()
+    onResult(correct)
   }
 
   return <main className="mission-screen">

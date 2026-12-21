@@ -1,5 +1,7 @@
 const storageKey = 'cyber-escape.completedMissionIds'
+const playerKey = 'cyber-escape.player'
 
+// Local copy of progress, used when the backend is unreachable.
 export function loadCompletedMissionIds() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey))
@@ -17,4 +19,57 @@ export function saveCompletedMissionIds(ids) {
   } catch {
     // The app still tracks progress in memory if browser storage is unavailable.
   }
+}
+
+async function request(path, { method = 'GET', body } = {}) {
+  const response = await fetch(`/api${path}`, {
+    method,
+    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    body: body ? JSON.stringify(body) : undefined,
+  })
+  if (!response.ok) {
+    const error = new Error(`${method} /api${path} failed with ${response.status}`)
+    error.status = response.status
+    throw error
+  }
+  return response.json()
+}
+
+function loadSavedPlayer() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(playerKey))
+    return Number.isInteger(saved?.id) && typeof saved.nickname === 'string' ? saved : null
+  } catch {
+    return null
+  }
+}
+
+// Resumes the player saved on this device when the nickname matches,
+// otherwise creates a new player. Throws if the backend is unreachable.
+export async function startPlayer(nickname) {
+  const saved = loadSavedPlayer()
+  if (saved?.nickname === nickname) {
+    try {
+      const progress = await request(`/players/${saved.id}/progress`)
+      return { id: saved.id, completedMissionIds: progress.completed_mission_ids }
+    } catch (error) {
+      if (error.status !== 404) throw error
+      // The saved player no longer exists (e.g. the database was reset).
+    }
+  }
+
+  const player = await request('/players', { method: 'POST', body: { nickname } })
+  try {
+    localStorage.setItem(playerKey, JSON.stringify({ id: player.id, nickname: player.nickname }))
+  } catch {
+    // Without storage the player simply starts fresh next visit.
+  }
+  return { id: player.id, completedMissionIds: [] }
+}
+
+export function recordMissionAttempt(playerId, missionId, correct) {
+  return request(`/players/${playerId}/missions/${missionId}`, {
+    method: 'POST',
+    body: { correct },
+  })
 }

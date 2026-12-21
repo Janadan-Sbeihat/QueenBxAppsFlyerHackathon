@@ -7,7 +7,12 @@ import MissionMap from './MissionMap.jsx'
 import MissionCity from './MissionCity.jsx'
 import Mission1 from './Mission1.jsx'
 import Mission2 from './Mission2.jsx'
-import { loadCompletedMissionIds, saveCompletedMissionIds } from './missionProgress.js'
+import {
+  loadCompletedMissionIds,
+  recordMissionAttempt,
+  saveCompletedMissionIds,
+  startPlayer,
+} from './missionProgress.js'
 
 const missionScreens = { 1: Mission1, 2: Mission2 }
 
@@ -42,6 +47,8 @@ export default function App() {
   const [confirmed, setConfirmed] = useState(false)
   const [activeMission, setActiveMission] = useState(0)
   const [completedMissionIds, setCompletedMissionIds] = useState(loadCompletedMissionIds)
+  const [playerId, setPlayerId] = useState(null)
+  const [starting, setStarting] = useState(false)
 
   const startButton = useRef(null)
   const infoDialog = useRef(null)
@@ -53,10 +60,24 @@ export default function App() {
     requestAnimationFrame(() => startButton.current?.focus())
   }
 
-  function confirmName(event) {
+  async function confirmName(event) {
     event.preventDefault()
 
-    if (!playerName) return
+    if (!playerName || starting) return
+
+    setStarting(true)
+    try {
+      const player = await startPlayer(playerName)
+      setPlayerId(player.id)
+      setCompletedMissionIds(player.completedMissionIds)
+      saveCompletedMissionIds(player.completedMissionIds)
+    } catch (error) {
+      // Keep playing offline with the progress saved in this browser.
+      console.warn('Backend unavailable, progress stays in this browser only.', error)
+      setPlayerId(null)
+    } finally {
+      setStarting(false)
+    }
 
     setConfirmed(true)
     setShowMissionMap(true)
@@ -66,8 +87,14 @@ export default function App() {
     setActiveMission(0)
   }
 
-  function recordSuccess() {
-    if (completedMissionIds.includes(activeMission)) return
+  function recordResult(correct) {
+    if (playerId) {
+      recordMissionAttempt(playerId, activeMission, correct).catch((error) => {
+        console.warn('Could not save the mission result.', error)
+      })
+    }
+
+    if (!correct || completedMissionIds.includes(activeMission)) return
 
     const updated = [...completedMissionIds, activeMission]
     setCompletedMissionIds(updated)
@@ -81,7 +108,7 @@ export default function App() {
 
   const ActiveMission = missionScreens[activeMission]
   if (ActiveMission) {
-    return <ActiveMission onBack={returnToMissionMap} onSuccess={recordSuccess} />
+    return <ActiveMission onBack={returnToMissionMap} onResult={recordResult} />
   }
 
   if (showMissionMap) {
@@ -154,7 +181,7 @@ export default function App() {
             <button
               className="game-button name-continue"
               type="submit"
-              disabled={!playerName}
+              disabled={!playerName || starting}
             >
               Continue
             </button>
