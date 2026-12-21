@@ -1,6 +1,11 @@
 node_modules/
 dist/
-.env
 backend/.venv/
-backend/__pycache__/
+__pycache__/
+*.pyc
 backend/*.db
+
+# Secrets (e.g. OpenAI API key) - never commit
+.env
+.env.*
+!.env.example
