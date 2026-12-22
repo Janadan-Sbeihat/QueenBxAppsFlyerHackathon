@@ -2,6 +2,7 @@ import { useState } from 'react'
 import BackButton from './BackButton.jsx'
 import safi from './assets/mission-map/safi-mission-map.png'
 import envelope from './assets/mission-map/phishing.svg'
+import { requestErrorMessage } from './missionProgress.js'
 import './Mission3.css'
 
 const clues = [
@@ -125,6 +126,7 @@ function actionFeedback(choice) {
 export default function Mission3({
   onBack,
   onResult,
+  onAttempt,
   nickname = '',
   completedMissionIds = [],
 }) {
@@ -139,6 +141,9 @@ export default function Mission3({
   const [hintIndex, setHintIndex] = useState(0)
   const [hint, setHint] = useState('')
   const [complete, setComplete] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [apiError, setApiError] = useState('')
+  const [connectionError, setConnectionError] = useState(false)
 
   const inspectResult = inspectFeedback(selected)
   const nextResult = actionFeedback(choice)
@@ -156,26 +161,55 @@ export default function Mission3({
     setHintIndex((current) => current + 1)
   }
 
-  function checkInspect() {
+  async function checkInspect() {
     const result = inspectFeedback(selected)
+    setSubmitting(true)
+    setApiError('')
+    setConnectionError(false)
+    let serverResult = null
+    try {
+      serverResult = await onAttempt?.('inspect', selected)
+    } catch (error) {
+      setApiError(requestErrorMessage(error, 'Could not save your answer. Please try again.'))
+      setConnectionError(error.kind === 'connection')
+      setSubmitting(false)
+      return
+    }
+    const accepted = serverResult ? serverResult.correct : result.ok
     setInspectChecked(true)
-    if (result.ok) {
+    if (accepted) {
       setStep(2)
       setHint('')
+      setSubmitting(false)
       return
     }
     onResult(false)
+    setSubmitting(false)
   }
 
   function retryInspect() {
     setInspectChecked(false)
   }
 
-  function checkAction() {
+  async function checkAction() {
     const result = actionFeedback(choice)
+    setSubmitting(true)
+    setApiError('')
+    setConnectionError(false)
+    let serverResult = null
+    try {
+      serverResult = await onAttempt?.('decision', choice)
+    } catch (error) {
+      setApiError(requestErrorMessage(error, 'Could not save your answer. Please try again.'))
+      setConnectionError(error.kind === 'connection')
+      setSubmitting(false)
+      return
+    }
+    const accepted = serverResult ? serverResult.correct : result.ok
     setActionChecked(true)
-    onResult(result.ok)
-    if (result.ok) setComplete(true)
+    onResult(accepted, serverResult)
+    if (accepted) setComplete(true)
+    setSubmitting(false)
   }
 
   function retryAction() {
@@ -324,7 +358,7 @@ export default function Mission3({
                     type="button"
                     role="radio"
                     aria-checked={choice === item.id}
-                    disabled={complete}
+                    disabled={complete || submitting}
                     className={`mission3-choice ${choice === item.id ? 'chosen' : ''} ${actionChecked && item.id === 'profile' ? 'right' : ''} ${actionChecked && choice === item.id && item.id !== 'profile' ? 'wrong' : ''}`}
                     onClick={() => {
                       if (!complete) {
@@ -360,10 +394,10 @@ export default function Mission3({
                 <button
                   className="mission3-check"
                   type="button"
-                  disabled={!selected.length}
+                  disabled={!selected.length || submitting}
                   onClick={checkInspect}
                 >
-                  Check
+                  {submitting ? 'Checking…' : connectionError ? 'Retry Connection' : 'Check'}
                 </button>
               )
             ) : actionChecked && !nextResult.ok ? (
@@ -374,13 +408,14 @@ export default function Mission3({
               <button
                 className="mission3-check"
                 type="button"
-                disabled={!choice}
+                disabled={!choice || submitting}
                 onClick={checkAction}
               >
-                Check
+                {submitting ? 'Checking…' : 'Check'}
               </button>
             )}
           </div>
+          {apiError && <aside className="mission3-feedback retry" role="alert">{apiError}</aside>}
         </section>
       </div>
     </main>

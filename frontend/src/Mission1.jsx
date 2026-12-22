@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import BackButton from './BackButton.jsx'
 import safiAvatar from './assets/mission-map/safi-mission-map.png'
+import { requestErrorMessage } from './missionProgress.js'
 import './MissionScreens.css'
 import './Mission1.css'
 
@@ -45,12 +46,15 @@ function CompletionDialog({ dialogRef, score, onContinue }) {
   </dialog>
 }
 
-export default function Mission1({ onBack, onSuccess }) {
+export default function Mission1({ onBack, onSuccess, onAttempt }) {
   const [selected, setSelected] = useState([])
   const [attempt, setAttempt] = useState(0)
   const [checked, setChecked] = useState(false)
   const [completed, setCompleted] = useState(false)
   const [score, setScore] = useState(0)
+  const [submitting, setSubmitting] = useState(false)
+  const [apiError, setApiError] = useState('')
+  const [connectionError, setConnectionError] = useState(false)
   const dialogRef = useRef(null)
   const correctCount = details.filter((detail) => selected.includes(detail.id) === detail.unsafe).length
   const missed = details.filter((detail) => detail.unsafe && !selected.includes(detail.id))
@@ -66,16 +70,31 @@ export default function Mission1({ onBack, onSuccess }) {
     setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
   }
 
-  function checkChoices() {
-    const allCorrect = correctCount === details.length
+  async function checkChoices() {
+    if (submitting) return
+    setSubmitting(true)
+    setApiError('')
+    setConnectionError(false)
+    let serverResult = null
+    try {
+      serverResult = await onAttempt?.('identity', selected)
+    } catch (error) {
+      setApiError(requestErrorMessage(error, 'Could not save your answer. Please try again.'))
+      setConnectionError(error.kind === 'connection')
+      setSubmitting(false)
+      return
+    }
+    const allCorrect = serverResult ? serverResult.correct : correctCount === details.length
     setChecked(true)
     if (allCorrect && !completed) {
-      setScore(Math.max(55, 100 - attempt * 15))
+      const awardedScore = serverResult?.mission_score ?? Math.max(55, 100 - attempt * 15)
+      setScore(awardedScore)
       setCompleted(true)
-      onSuccess?.()
+      onSuccess?.({ mission_score: awardedScore })
     } else if (!allCorrect) {
       setAttempt((current) => current + 1)
     }
+    setSubmitting(false)
   }
 
   function continueToMap() {
@@ -109,9 +128,10 @@ export default function Mission1({ onBack, onSuccess }) {
       <p className="mission-challenge-prompt">Select every detail that could help a stranger learn Alex’s identity, location, or routine. A general hobby or favorite snack may be okay to share.</p>
       <div className="mission-actions">
         {!checked
-          ? <button className="mission-next" type="button" disabled={!selected.length} onClick={checkChoices}>Check My Answers</button>
+          ? <button className="mission-next" type="button" disabled={!selected.length || submitting} onClick={checkChoices}>{submitting ? 'Checking…' : connectionError ? 'Retry Connection' : 'Check My Answers'}</button>
           : <button className="mission-next" type="button" onClick={() => setChecked(false)}>Try Again</button>}
       </div>
+      {apiError && <aside className="mission-feedback" role="alert">{apiError}</aside>}
       {checked && !completed && <aside className="mission-feedback" role="status">
         <strong>{correctCount} of {details.length} details classified correctly. Keep investigating.</strong>
         <span>{selected.map((id) => details.find((detail) => detail.id === id).reason).join(' ')}</span>
