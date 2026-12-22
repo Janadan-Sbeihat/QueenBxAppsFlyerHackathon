@@ -97,6 +97,12 @@ export function markBadgeNoticeShown(playerKeyValue) {
   }
 }
 
+const apiBase = String(import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
+function apiUrl(path) {
+  return `${apiBase}/api${path}`
+}
+
 async function request(path, { method = 'GET', body, sessionToken, timeoutMs, signal } = {}) {
   const headers = {}
   if (body) headers['Content-Type'] = 'application/json'
@@ -104,7 +110,7 @@ async function request(path, { method = 'GET', body, sessionToken, timeoutMs, si
   const signals = [signal, timeoutMs ? AbortSignal.timeout(timeoutMs) : null].filter(Boolean)
   let response
   try {
-    response = await fetch(`/api${path}`, {
+    response = await fetch(apiUrl(path), {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
@@ -117,7 +123,7 @@ async function request(path, { method = 'GET', body, sessionToken, timeoutMs, si
     throw error
   }
   if (!response.ok) {
-    let message = `${method} /api${path} failed with ${response.status}`
+    let message = `${method} ${apiUrl(path)} failed with ${response.status}`
     try {
       const payload = await response.json()
       if (typeof payload.detail === 'string') message = payload.detail

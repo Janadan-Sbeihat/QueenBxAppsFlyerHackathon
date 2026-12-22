@@ -1,0 +1,12 @@
+[project]
+name = "cyber-escape-api"
+version = "2.0.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi[standard]",
+  "supabase",
+  "python-dotenv",
+]
+
+[tool.vercel]
+entrypoint = "app.main:app"

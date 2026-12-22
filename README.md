@@ -44,7 +44,7 @@ npm.cmd install
 npm.cmd run dev
 ```
 
-Vite serves the app at `http://localhost:5173/` and proxies `/api` to FastAPI. The backend readiness check is `GET http://127.0.0.1:8000/api/health`; API docs are at `http://127.0.0.1:8000/docs`.
+Vite serves the app at `http://localhost:5173/` and proxies `/api` to FastAPI. The backend readiness check is `GET http://127.0.0.1:8000/api/health`; API docs are at `http://127.0.0.1:8000/docs`. Production serves the same `/api` routes from the Vercel project. Keep `SUPABASE_SECRET_KEY` and `OPENAI_API_KEY` on the backend only.
 
 Without a working backend, the frontend still runs with browser-local progress. In that offline mode, progress is not server-verified.
 

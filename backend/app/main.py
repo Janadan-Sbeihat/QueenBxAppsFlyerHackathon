@@ -6,6 +6,7 @@ from typing import Annotated, Literal
 from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
 from fastapi.exception_handlers import request_validation_exception_handler
 from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 from postgrest.exceptions import APIError
 from supabase import Client
@@ -36,6 +37,18 @@ logger = logging.getLogger(__name__)
 mission4_logger = logging.getLogger("cyber_escape.mission4")
 load_env()
 app = FastAPI(title="Cyber Escape API", version="2.0.0")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "https://cyber-escape-2026.vercel.app",
+        "http://localhost:5173",
+        "http://127.0.0.1:5173",
+    ],
+    allow_origin_regex=r"https://.*\.vercel\.app",
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 MissionId = Annotated[int, Path(ge=1, le=MISSION_COUNT)]
 
 
