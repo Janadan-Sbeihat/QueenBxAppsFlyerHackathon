@@ -3,7 +3,7 @@ import logging
 import secrets
 from typing import Annotated
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Path
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query
 from fastapi.responses import JSONResponse
 from postgrest.exceptions import APIError
 from supabase import Client
@@ -15,6 +15,7 @@ from .models import (
     PLAYABLE_MISSION_IDS,
     MissionAttempt,
     MissionAttemptResult,
+    LeaderboardEntry,
     Player,
     PlayerCreate,
     PlayerSession,
@@ -123,6 +124,17 @@ def read_progress(player: dict = Depends(authenticated_player), client: Client =
     }
 
 
+@app.get("/api/leaderboard", response_model=list[LeaderboardEntry])
+def read_leaderboard(
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    client: Client = Depends(database),
+):
+    rows = client.rpc("get_player_leaderboard", {"p_limit": limit}).execute().data
+    if not isinstance(rows, list):
+        raise HTTPException(status_code=502, detail="Invalid leaderboard response")
+    return rows
+
+
 def require_previous_progress(client: Client, player_id: int, mission_id: int, stage: str) -> None:
     rows = (
         client.table("mission_results")
@@ -176,12 +188,13 @@ def submit_mission_attempt(
 
     require_previous_progress(client, player["id"], mission_id, attempt.stage)
     result = client.rpc(
-        "record_mission_stage_attempt",
+        "record_mission_stage_attempt_v2",
         {
             "p_player_id": player["id"],
             "p_mission_id": mission_id,
             "p_stage_key": attempt.stage,
             "p_correct": correct,
+            "p_request_id": str(attempt.request_id),
         },
     ).execute().data
     if not isinstance(result, dict):

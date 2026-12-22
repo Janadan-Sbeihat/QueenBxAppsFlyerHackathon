@@ -9,6 +9,8 @@ import Mission1 from './Mission1.jsx'
 import Mission2 from './Mission2.jsx'
 import Mission3 from './Mission3.jsx'
 import Mission5 from './Mission5.jsx'
+import CyberEscapeComplete from './CyberEscapeComplete.jsx'
+import { allPlayableMissionsComplete, resolveMissionScore } from './missionRules.js'
 import {
   hasShownBadgeNotice,
   loadCompletedMissionIds,
@@ -17,6 +19,8 @@ import {
   saveCompletedMissionIds,
   saveMissionScores,
   submitMissionAttempt as postMissionAttempt,
+  newAttemptRequestId,
+  fetchLeaderboard,
   requestErrorMessage,
   SavedSessionRequiresConfirmation,
   startPlayer,
@@ -53,6 +57,7 @@ export default function App() {
   const [mission5TestMode, setMission5TestMode] = useState(mission5TestRequested)
   const [showNameScreen, setShowNameScreen] = useState(false)
   const [showMissionMap, setShowMissionMap] = useState(false)
+  const [showFinalScreen, setShowFinalScreen] = useState(false)
   const [nickname, setNickname] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [activeMission, setActiveMission] = useState(0)
@@ -68,6 +73,7 @@ export default function App() {
   const [showBadgeNotice, setShowBadgeNotice] = useState(false)
   const mission2FirstClear = useRef(false)
   const startupInProgress = useRef(false)
+  const attemptRequestIds = useRef(new Map())
 
   function exitMission5TestMode() {
     const url = new URL(window.location.href)
@@ -108,6 +114,7 @@ export default function App() {
       setConfirmed(true)
       setShowNameScreen(false)
       setShowMissionMap(true)
+      setShowFinalScreen(allPlayableMissionsComplete(player.completedMissionIds))
     } catch (error) {
       setStartupError(requestErrorMessage(error, 'Could not start the game. Please try again.'))
       setRestoreConfirmation(error instanceof SavedSessionRequiresConfirmation)
@@ -131,11 +138,18 @@ export default function App() {
     setConfirmed(true)
     setShowNameScreen(false)
     setShowMissionMap(true)
+    setShowFinalScreen(allPlayableMissionsComplete(completedMissionIds))
   }
 
   function returnToMissionMap() {
     mission2FirstClear.current = false
+    setShowFinalScreen(false)
     setActiveMission(0)
+  }
+
+  function returnFromMission5() {
+    setActiveMission(0)
+    setShowFinalScreen(allPlayableMissionsComplete(completedMissionIds))
   }
 
   function badgeNoticePlayerKey() {
@@ -158,7 +172,8 @@ export default function App() {
     if (!correct || completedMissionIds.includes(activeMission)) return
 
     const updated = [...completedMissionIds, activeMission]
-    const missionScore = Number.isInteger(attemptResult?.mission_score) ? attemptResult.mission_score : 0
+    const earnedScore = Number.isInteger(attemptResult?.mission_score) ? attemptResult.mission_score : 0
+    const missionScore = resolveMissionScore({ alreadyCompleted: completedMissionIds.includes(activeMission), storedScore: missionScores[activeMission] ?? 0, earnedScore })
     const scores = { ...missionScores, [activeMission]: missionScore }
     setCompletedMissionIds(updated)
     setMissionScores(scores)
@@ -175,7 +190,13 @@ export default function App() {
 
   async function submitAttempt(stage, answers) {
     if (!playerId || !sessionToken) return null
-    const result = await postMissionAttempt(playerId, sessionToken, activeMission, stage, answers)
+    const key = `${activeMission}:${stage}`
+    const payload = JSON.stringify(answers)
+    const pending = attemptRequestIds.current.get(key)
+    const requestId = pending?.payload === payload ? pending.requestId : newAttemptRequestId()
+    attemptRequestIds.current.set(key, { requestId, payload })
+    const result = await postMissionAttempt(playerId, sessionToken, activeMission, stage, answers, requestId)
+    attemptRequestIds.current.delete(key)
     const ids = result.completed_mission_ids
     const scores = result.mission_scores
     setCompletedMissionIds(ids)
@@ -200,6 +221,10 @@ export default function App() {
       completedMissionIds={[1, 2, 3, 4]}
       totalScore={400}
     />
+  }
+
+  if (showFinalScreen && !activeMission) {
+    return <CyberEscapeComplete nickname={playerName} totalScore={totalScore} onMap={returnToMissionMap} fetchLeaderboard={fetchLeaderboard} />
   }
 
   function openBadgeNotice() {
@@ -234,7 +259,7 @@ export default function App() {
   if (ActiveMission) {
     return (
       <ActiveMission
-        onBack={activeMission === 2 ? returnFromMission2 : returnToMissionMap}
+        onBack={activeMission === 2 ? returnFromMission2 : activeMission === 5 ? returnFromMission5 : returnToMissionMap}
         onReturnToMap={returnFromMission2}
         onSuccess={recordSuccess}
         onResult={recordResult}
@@ -242,6 +267,7 @@ export default function App() {
         nickname={playerName}
         completedMissionIds={completedMissionIds}
         totalScore={totalScore}
+        missionScores={missionScores}
       />
     )
   }

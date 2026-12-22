@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import BackButton from './BackButton.jsx'
 import safiAvatar from './assets/mission-map/safi-mission-map.png'
 import { requestErrorMessage } from './missionProgress.js'
+import { scoreForFailedAttempts } from './missionRules.js'
 import './MissionScreens.css'
 import './Mission1.css'
 
@@ -46,7 +47,7 @@ function CompletionDialog({ dialogRef, score, onContinue }) {
   </dialog>
 }
 
-export default function Mission1({ onBack, onSuccess, onAttempt }) {
+export default function Mission1({ onBack, onSuccess, onAttempt, completedMissionIds = [], missionScores = {} }) {
   const [selected, setSelected] = useState([])
   const [attempt, setAttempt] = useState(0)
   const [checked, setChecked] = useState(false)
@@ -87,7 +88,7 @@ export default function Mission1({ onBack, onSuccess, onAttempt }) {
     const allCorrect = serverResult ? serverResult.correct : correctCount === details.length
     setChecked(true)
     if (allCorrect && !completed) {
-      const awardedScore = serverResult?.mission_score ?? Math.max(55, 100 - attempt * 15)
+      const awardedScore = completedMissionIds.includes(1) ? (missionScores[1] ?? 0) : (serverResult?.mission_score ?? scoreForFailedAttempts(attempt))
       setScore(awardedScore)
       setCompleted(true)
       onSuccess?.({ mission_score: awardedScore })

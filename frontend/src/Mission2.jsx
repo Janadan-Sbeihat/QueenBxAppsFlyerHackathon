@@ -2,6 +2,7 @@ import { useState } from 'react'
 import BackButton from './BackButton.jsx'
 import safiAvatar from './assets/mission-map/safi-mission-map.png'
 import { requestErrorMessage } from './missionProgress.js'
+import { scoreForFailedAttempts } from './missionRules.js'
 import { evaluatePassword } from './passwordEvaluation.js'
 import './MissionScreens.css'
 import './Mission2.css'
@@ -86,7 +87,7 @@ function Detective({ onContinue, onPoints, onDecisions, onHint, onAttempt }) {
     setAttempt(nextAttempt)
     setSubmitted(true)
     setServerCorrect(accepted)
-    if (accepted) { onPoints(serverResult?.stage_score ?? Math.max(55, 100 - attempt * 15)); onDecisions(cases.length) }
+    if (accepted) { onPoints(serverResult?.stage_score ?? scoreForFailedAttempts(attempt)); onDecisions(cases.length) }
     else if (nextAttempt <= 3) onHint()
     setSubmitting(false)
   }
@@ -135,7 +136,7 @@ function PasswordArchitect({ onContinue, onPoints, onDecisions, onHint, onAttemp
     setAttempt(nextAttempt)
     setSubmitted(true)
     setServerCorrect(accepted)
-    if (accepted) { onPoints(serverResult?.stage_score ?? Math.max(55, 100 - attempt * 15)); onDecisions(1) }
+    if (accepted) { onPoints(serverResult?.stage_score ?? scoreForFailedAttempts(attempt)); onDecisions(1) }
     else if (nextAttempt <= 3) onHint()
     setSubmitting(false)
   }
@@ -199,7 +200,7 @@ function SecureAccount({ onComplete, onPoints, onDecisions, onHint, onAttempt })
     setSubmitted(true)
     setServerCorrect(accepted)
     setLastServerResult(serverResult)
-    if (accepted) { onPoints(serverResult?.stage_score ?? Math.max(55, 100 - attempt * 15)); onDecisions(actions.length + 1) }
+    if (accepted) { onPoints(serverResult?.stage_score ?? scoreForFailedAttempts(attempt)); onDecisions(actions.length + 1) }
     else if (nextAttempt <= 3) onHint()
     setSubmitting(false)
   }
@@ -238,7 +239,7 @@ function SafiMessage({ children }) {
   return <div className="vault-safi"><img src={safiAvatar} alt="" /><p>{children}</p></div>
 }
 
-export default function Mission2({ onBack, onSuccess, onAttempt }) {
+export default function Mission2({ onBack, onSuccess, onAttempt, completedMissionIds = [], missionScores = {} }) {
   const [stage, setStage] = useState(0)
   const [score, setScore] = useState(0)
   const [decisions, setDecisions] = useState(0)
@@ -249,7 +250,7 @@ export default function Mission2({ onBack, onSuccess, onAttempt }) {
   const advance = () => setStage((current) => current + 1)
 
   function complete(attemptResult) {
-    const finalScore = attemptResult?.mission_score ?? score
+    const finalScore = completedMissionIds.includes(2) ? (missionScores[2] ?? 0) : (attemptResult?.mission_score ?? score)
     setScore(finalScore)
     onSuccess?.({ mission_score: finalScore })
     advance()
