@@ -49,5 +49,14 @@ If the backend isn't running, the game still works and keeps progress in the bro
 | `POST` | `/api/players` | Creates a player (`{"nickname": "Luna"}`) |
 | `GET` | `/api/players/{id}/progress` | Returns the completed missions |
 | `POST` | `/api/players/{id}/missions/{mission_id}` | Records an attempt (`{"correct": true}`) |
+| `POST` | `/api/players/{id}/missions/4/session` | Starts or resumes the Social Hub chat |
+| `POST` | `/api/players/{id}/missions/4/hints` | Asks Safi to judge an allowlisted summary |
+| `POST` | `/api/players/{id}/missions/4/rounds/{round_id}/resolve` | Saves a safe reply for that round |
+
+Mission 4 hint requests carry a session id, round id, fictional context id, and an allowlisted summary such as `REFUSAL` or `TOPIC_[PHONE]`. Resolve requests carry a session id and `safe_reply`. Neither includes the player's draft.
+
+If the database was created before Mission 4, run the `mission_sessions` section at the bottom of [backend/supabase/schema.sql](backend/supabase/schema.sql) again.
+
+Safi's spoken hints use `OPENAI_API_KEY` in the repo-root `.env`. `OPENAI_MODEL` defaults to `gpt-4o-mini`, and `SAFI_HINT_TIMEOUT_SECONDS` defaults to `8`. With no key, or if the provider is slow, Safi shows a short availability message and the browser still blocks a clearly risky reply. `CYBER_ESCAPE_STORE=memory` runs the API without Supabase for a local check.
 
 Secrets (such as the OpenAI key) go in `.env`, which git ignores.

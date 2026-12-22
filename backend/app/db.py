@@ -22,5 +22,22 @@ def _create() -> Client:
     return create_client(_project_url(url), key)
 
 
+_client: Client | None = None
+
+
+def get_supabase() -> Client:
+    global _client
+    if _client is None:
+        _client = _create()
+    return _client
+
+
+class _LazyClient:
+    """Connects on first use so tests can import the app without secrets."""
+
+    def __getattr__(self, name):
+        return getattr(get_supabase(), name)
+
+
 # Server-side client with the secret key: it bypasses RLS, so never expose it to the browser.
-supabase: Client = _create()
+supabase: Client = _LazyClient()

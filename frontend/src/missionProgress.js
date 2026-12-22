@@ -46,11 +46,13 @@ export function markBadgeNoticeShown(playerKey) {
   }
 }
 
-async function request(path, { method = 'GET', body } = {}) {
+async function request(path, { method = 'GET', body, timeoutMs, signal } = {}) {
+  const signals = [signal, timeoutMs ? AbortSignal.timeout(timeoutMs) : null].filter(Boolean)
   const response = await fetch(`/api${path}`, {
     method,
     headers: body ? { 'Content-Type': 'application/json' } : undefined,
     body: body ? JSON.stringify(body) : undefined,
+    signal: signals.length > 1 ? AbortSignal.any(signals) : signals[0],
   })
   if (!response.ok) {
     const error = new Error(`${method} /api${path} failed with ${response.status}`)
@@ -96,5 +98,29 @@ export function recordMissionAttempt(playerId, missionId, correct) {
   return request(`/players/${playerId}/missions/${missionId}`, {
     method: 'POST',
     body: { correct },
+  })
+}
+
+export function loadPlayerProgress(playerId) {
+  return request(`/players/${playerId}/progress`)
+}
+
+export function startSocialHubSession(playerId) {
+  return request(`/players/${playerId}/missions/4/session`, { method: 'POST' })
+}
+
+export function requestSocialHubHint(playerId, event, timeoutMs, signal) {
+  return request(`/players/${playerId}/missions/4/hints`, {
+    method: 'POST',
+    body: event,
+    timeoutMs,
+    signal,
+  })
+}
+
+export function resolveSocialHubRound(playerId, roundId, sessionId) {
+  return request(`/players/${playerId}/missions/4/rounds/${roundId}/resolve`, {
+    method: 'POST',
+    body: { session_id: sessionId, outcome: 'safe_reply' },
   })
 }

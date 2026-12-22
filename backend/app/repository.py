@@ -1,0 +1,305 @@
+"""Player progress and Mission 4 sessions.
+
+The default store is Supabase. Set CYBER_ESCAPE_STORE=memory to run without it.
+"""
+
+import os
+from datetime import datetime, timezone
+
+from fastapi import HTTPException
+
+from .db import get_supabase
+from .mission4_logic import apply_resolve, hint_status
+
+
+def _now():
+    return datetime.now(timezone.utc)
+
+
+class MemoryRepository:
+    def __init__(self):
+        self.players = {}
+        self.results = {}
+        self.sessions = {}
+        self._next_id = 1
+
+    def _id(self) -> int:
+        value = self._next_id
+        self._next_id += 1
+        return value
+
+    def create_player(self, nickname: str) -> dict:
+        player = {"id": self._id(), "nickname": nickname, "created_at": _now()}
+        self.players[player["id"]] = player
+        return player
+
+    def get_player(self, player_id: int) -> dict:
+        player = self.players.get(player_id)
+        if not player:
+            raise HTTPException(status_code=404, detail="Player not found")
+        return player
+
+    def get_progress(self, player_id: int) -> list[int]:
+        self.get_player(player_id)
+        ids = [
+            mission_id
+            for (owner, mission_id), row in self.results.items()
+            if owner == player_id and row["completed"]
+        ]
+        return sorted(ids)
+
+    def mission_completed(self, player_id: int, mission_id: int) -> bool:
+        row = self.results.get((player_id, mission_id))
+        return bool(row and row["completed"])
+
+    def record_attempt(self, player_id: int, mission_id: int, correct: bool) -> dict:
+        self.get_player(player_id)
+        key = (player_id, mission_id)
+        current = self.results.get(key)
+        if current is None:
+            current = {
+                "id": self._id(),
+                "player_id": player_id,
+                "mission_id": mission_id,
+                "completed": correct,
+                "attempts": 1,
+                "completed_at": _now() if correct else None,
+            }
+        else:
+            current = dict(current)
+            current["attempts"] += 1
+            if correct and not current["completed"]:
+                current["completed"] = True
+                current["completed_at"] = current["completed_at"] or _now()
+            elif correct:
+                current["completed"] = True
+        self.results[key] = current
+        return current
+
+    def _blank_session(self, player_id: int, session_id: int | None = None) -> dict:
+        return {
+            "id": session_id or self._id(),
+            "player_id": player_id,
+            "mission_id": 4,
+            "current_round": "phone",
+            "phone_resolved": False,
+            "school_resolved": False,
+            "completed": False,
+        }
+
+    def get_session(self, player_id: int) -> dict | None:
+        return self.sessions.get(player_id)
+
+    def start_session(self, player_id: int) -> dict:
+        self.get_player(player_id)
+        if not self.mission_completed(player_id, 3):
+            raise HTTPException(status_code=403, detail="Complete Mission 3 before Mission 4")
+        existing = self.get_session(player_id)
+        if existing and existing["completed"]:
+            reset = self._blank_session(player_id, existing["id"])
+            self.sessions[player_id] = reset
+            return reset
+        if existing:
+            return existing
+        created = self._blank_session(player_id)
+        self.sessions[player_id] = created
+        return created
+
+    def require_session(self, player_id: int, session_id: int) -> dict:
+        self.get_player(player_id)
+        session = self.get_session(player_id)
+        if not session or session["id"] != session_id:
+            raise HTTPException(status_code=404, detail="Mission session not found")
+        return session
+
+    def assert_hint(self, player_id: int, session_id: int, round_id: str) -> dict:
+        session = self.require_session(player_id, session_id)
+        status = hint_status(session, round_id)
+        if status == "closed":
+            raise HTTPException(status_code=409, detail="This mission is already complete")
+        if status == "out_of_order":
+            raise HTTPException(status_code=409, detail="That round is not available yet")
+        return session
+
+    def ensure_mission_complete(self, player_id: int) -> None:
+        if not self.mission_completed(player_id, 4):
+            self.record_attempt(player_id, 4, True)
+
+    def resolve_round(self, player_id: int, session_id: int, round_id: str) -> dict:
+        session = self.require_session(player_id, session_id)
+        updated, status = apply_resolve(session, round_id)
+        if status == "out_of_order":
+            raise HTTPException(status_code=409, detail="That round is not available yet")
+        if status == "idempotent":
+            if session["completed"] or session["current_round"] == "done":
+                self.ensure_mission_complete(player_id)
+            return self.get_session(player_id)
+        self.sessions[player_id] = updated
+        if status == "completed_now":
+            self.ensure_mission_complete(player_id)
+        return updated
+
+
+class SupabaseRepository:
+    def client(self):
+        try:
+            return get_supabase()
+        except RuntimeError as error:
+            raise HTTPException(status_code=503, detail=str(error)) from error
+
+    def create_player(self, nickname: str) -> dict:
+        return self.client().table("players").insert({"nickname": nickname}).execute().data[0]
+
+    def get_player(self, player_id: int) -> dict:
+        rows = self.client().table("players").select("*").eq("id", player_id).limit(1).execute().data
+        if not rows:
+            raise HTTPException(status_code=404, detail="Player not found")
+        return rows[0]
+
+    def get_progress(self, player_id: int) -> list[int]:
+        self.get_player(player_id)
+        rows = (
+            self.client().table("mission_results")
+            .select("mission_id")
+            .eq("player_id", player_id)
+            .eq("completed", True)
+            .order("mission_id")
+            .execute()
+            .data
+        )
+        return [row["mission_id"] for row in rows]
+
+    def mission_completed(self, player_id: int, mission_id: int) -> bool:
+        rows = (
+            self.client().table("mission_results")
+            .select("mission_id")
+            .eq("player_id", player_id)
+            .eq("mission_id", mission_id)
+            .eq("completed", True)
+            .limit(1)
+            .execute()
+            .data
+        )
+        return bool(rows)
+
+    def record_attempt(self, player_id: int, mission_id: int, correct: bool) -> dict:
+        self.get_player(player_id)
+        result = self.client().rpc(
+            "record_mission_attempt",
+            {"p_player_id": player_id, "p_mission_id": mission_id, "p_correct": correct},
+        ).execute().data
+        return result[0] if isinstance(result, list) else result
+
+    def get_session(self, player_id: int) -> dict | None:
+        rows = (
+            self.client().table("mission_sessions")
+            .select("*")
+            .eq("player_id", player_id)
+            .eq("mission_id", 4)
+            .limit(1)
+            .execute()
+            .data
+        )
+        return rows[0] if rows else None
+
+    def start_session(self, player_id: int) -> dict:
+        self.get_player(player_id)
+        if not self.mission_completed(player_id, 3):
+            raise HTTPException(status_code=403, detail="Complete Mission 3 before Mission 4")
+        existing = self.get_session(player_id)
+        if existing and existing["completed"]:
+            return self._update_session(existing["id"], player_id, {
+                "current_round": "phone",
+                "phone_resolved": False,
+                "school_resolved": False,
+                "completed": False,
+            })
+        if existing:
+            return existing
+        inserted = (
+            self.client().table("mission_sessions")
+            .insert({
+                "player_id": player_id,
+                "mission_id": 4,
+                "current_round": "phone",
+                "phone_resolved": False,
+                "school_resolved": False,
+                "completed": False,
+            })
+            .execute()
+            .data
+        )
+        return inserted[0]
+
+    def _update_session(self, session_id: int, player_id: int, fields: dict, expected_round: str | None = None) -> dict | None:
+        fields = {**fields, "updated_at": _now().isoformat()}
+        query = (
+            self.client().table("mission_sessions")
+            .update(fields)
+            .eq("id", session_id)
+            .eq("player_id", player_id)
+        )
+        if expected_round:
+            query = query.eq("current_round", expected_round)
+        rows = query.execute().data
+        return rows[0] if rows else None
+
+    def require_session(self, player_id: int, session_id: int) -> dict:
+        self.get_player(player_id)
+        session = self.get_session(player_id)
+        if not session or session["id"] != session_id:
+            raise HTTPException(status_code=404, detail="Mission session not found")
+        return session
+
+    def assert_hint(self, player_id: int, session_id: int, round_id: str) -> dict:
+        session = self.require_session(player_id, session_id)
+        status = hint_status(session, round_id)
+        if status == "closed":
+            raise HTTPException(status_code=409, detail="This mission is already complete")
+        if status == "out_of_order":
+            raise HTTPException(status_code=409, detail="That round is not available yet")
+        return session
+
+    def ensure_mission_complete(self, player_id: int) -> None:
+        if not self.mission_completed(player_id, 4):
+            self.record_attempt(player_id, 4, True)
+
+    def resolve_round(self, player_id: int, session_id: int, round_id: str) -> dict:
+        session = self.require_session(player_id, session_id)
+        updated, status = apply_resolve(session, round_id)
+        if status == "out_of_order":
+            raise HTTPException(status_code=409, detail="That round is not available yet")
+        if status == "idempotent":
+            if session["completed"] or session["current_round"] == "done":
+                self.ensure_mission_complete(player_id)
+            return self.require_session(player_id, session_id)
+        saved = self._update_session(
+            session_id,
+            player_id,
+            {
+                "current_round": updated["current_round"],
+                "phone_resolved": updated["phone_resolved"],
+                "school_resolved": updated["school_resolved"],
+                "completed": updated["completed"],
+            },
+            expected_round=session["current_round"],
+        )
+        if saved is None:
+            current = self.require_session(player_id, session_id)
+            if current["current_round"] == updated["current_round"] and current["completed"] == updated["completed"]:
+                if status == "completed_now":
+                    self.ensure_mission_complete(player_id)
+                return current
+            raise HTTPException(status_code=409, detail="That round is not available yet")
+        if status == "completed_now":
+            self.ensure_mission_complete(player_id)
+        return saved
+
+
+_memory_repository = MemoryRepository()
+
+
+def get_repository():
+    if os.getenv("CYBER_ESCAPE_STORE") == "memory":
+        return _memory_repository
+    return SupabaseRepository()

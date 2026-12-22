@@ -40,3 +40,20 @@ $$;
 
 revoke execute on function public.record_mission_attempt from public, anon, authenticated;
 grant execute on function public.record_mission_attempt to service_role;
+
+-- Mission 4 chat session. Safe to run again on a database that already has the tables above.
+create table if not exists public.mission_sessions (
+  id bigint generated always as identity primary key,
+  player_id bigint not null references public.players(id) on delete cascade,
+  mission_id integer not null default 4 check (mission_id = 4),
+  current_round text not null default 'phone' check (current_round in ('phone', 'school', 'done')),
+  phone_resolved boolean not null default false,
+  school_resolved boolean not null default false,
+  completed boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (player_id, mission_id)
+);
+
+alter table public.mission_sessions enable row level security;
+grant select, insert, update, delete on public.mission_sessions to service_role;

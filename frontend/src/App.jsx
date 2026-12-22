@@ -8,16 +8,18 @@ import MissionCity from './MissionCity.jsx'
 import Mission1 from './Mission1.jsx'
 import Mission2 from './Mission2.jsx'
 import Mission3 from './Mission3.jsx'
+import Mission4 from './Mission4.jsx'
 import {
   hasShownBadgeNotice,
   loadCompletedMissionIds,
+  loadPlayerProgress,
   markBadgeNoticeShown,
   recordMissionAttempt,
   saveCompletedMissionIds,
   startPlayer,
 } from './missionProgress.js'
 
-const missionScreens = { 1: Mission1, 2: Mission2, 3: Mission3 }
+const missionScreens = { 1: Mission1, 2: Mission2, 3: Mission3, 4: Mission4 }
 
 function IntroSkyline() {
   return (
@@ -108,20 +110,39 @@ export default function App() {
     setActiveMission(0)
   }
 
-  function recordResult(correct) {
-    if (playerId) {
+  function applyCompletedIds(ids) {
+    const unique = [...new Set(ids.filter((id) => Number.isInteger(id) && id >= 1 && id <= 5))]
+    unique.sort((left, right) => left - right)
+    setCompletedMissionIds(unique)
+    saveCompletedMissionIds(unique)
+  }
+
+  function refreshSavedProgress(localIds) {
+    if (!playerId) return
+    loadPlayerProgress(playerId).then((progress) => {
+      applyCompletedIds([...(localIds || []), ...progress.completed_mission_ids])
+    }).catch((error) => {
+      console.warn('Could not refresh saved progress.', error)
+    })
+  }
+
+  function recordResult(correct, options = {}) {
+    if (playerId && !options.savedOnServer) {
       recordMissionAttempt(playerId, activeMission, correct).catch((error) => {
         console.warn('Could not save the mission result.', error)
       })
     }
 
-    if (!correct || completedMissionIds.includes(activeMission)) return
+    if (!correct) return
 
-    const updated = [...completedMissionIds, activeMission]
-    setCompletedMissionIds(updated)
-    saveCompletedMissionIds(updated)
-
-    if (activeMission === 2) mission2FirstClear.current = true
+    const updated = completedMissionIds.includes(activeMission)
+      ? completedMissionIds
+      : [...completedMissionIds, activeMission]
+    if (updated !== completedMissionIds) {
+      applyCompletedIds(updated)
+      if (activeMission === 2) mission2FirstClear.current = true
+    }
+    if (activeMission === 4) refreshSavedProgress(updated)
   }
 
   function selectMission(id) {
@@ -166,6 +187,7 @@ export default function App() {
         onResult={recordResult}
         nickname={playerName}
         completedMissionIds={completedMissionIds}
+        playerId={playerId}
       />
     )
   }
