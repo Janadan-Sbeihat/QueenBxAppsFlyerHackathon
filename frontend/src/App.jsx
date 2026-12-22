@@ -8,6 +8,7 @@ import MissionCity from './MissionCity.jsx'
 import Mission1 from './Mission1.jsx'
 import Mission2 from './Mission2.jsx'
 import Mission3 from './Mission3.jsx'
+import Mission5 from './Mission5.jsx'
 import {
   hasShownBadgeNotice,
   loadCompletedMissionIds,
@@ -44,6 +45,8 @@ function GameHeading() {
 }
 
 export default function App() {
+  const mission5TestRequested = import.meta.env.DEV && new URLSearchParams(window.location.search).get('mission5Test') === '1'
+  const [mission5TestMode, setMission5TestMode] = useState(mission5TestRequested)
   const [showNameScreen, setShowNameScreen] = useState(false)
   const [showMissionMap, setShowMissionMap] = useState(false)
   const [nickname, setNickname] = useState('')
@@ -54,6 +57,13 @@ export default function App() {
   const [starting, setStarting] = useState(false)
   const [showBadgeNotice, setShowBadgeNotice] = useState(false)
   const mission2FirstClear = useRef(false)
+
+  function exitMission5TestMode() {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('mission5Test')
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+    setMission5TestMode(false)
+  }
 
   const startButton = useRef(null)
   const infoDialog = useRef(null)
@@ -131,6 +141,15 @@ export default function App() {
   function selectMission(id) {
     if (missionScreens[id]) setActiveMission(id)
     else infoDialog.current.showModal()
+  }
+
+  if (mission5TestMode) {
+    return <Mission5
+      testMode
+      onBack={exitMission5TestMode}
+      onSuccess={() => {}}
+      completedMissionIds={[1, 2, 3, 4]}
+    />
   }
 
   function openBadgeNotice() {
