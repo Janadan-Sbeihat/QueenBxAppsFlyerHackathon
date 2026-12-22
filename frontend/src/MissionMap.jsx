@@ -15,7 +15,7 @@ const missions = [
   { id: 4, title: 'Protect Your Privacy', icon: privacy, x: 69, y: 36, mobileX: 35 },
   { id: 5, title: 'Be a Cyber Hero!', icon: castle, x: 85, y: 22, mobileX: 63 },
 ]
-const playableMissionIds = [1, 2, 3, 5]
+const playableMissionIds = [1, 2, 3, 4, 5]
 
 // Each segment belongs to its destination. Both routes start at Safi's platform.
 const segments = missions.map(({ id, x, y, mobileX }, index) => {
@@ -123,9 +123,9 @@ export default function MissionMap({ onBack, onSelectMission, completedMissionId
         </div>
         <ol className="mission-map-list">
           {missions.map(({ id, title, icon, x, y, mobileX }, index) => {
-            const done = id !== 4 && completed.has(id)
-            const current = id !== 4 && id === nextMission?.id
-            const locked = id === 4 || (!done && !current)
+            const done = completed.has(id)
+            const current = id === nextMission?.id
+            const locked = !done && !current
             return (
               <li key={id} style={{
                 '--x': `${x}%`, '--y': `${y}%`,

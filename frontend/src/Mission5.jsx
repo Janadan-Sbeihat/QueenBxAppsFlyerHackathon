@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from 'react'
-import BackButton from './BackButton.jsx'
-import safiAvatar from './assets/mission-map/safi-mission-map.png'
+import MissionHeader from './MissionHeader.jsx'
 import { requestErrorMessage } from './missionProgress.js'
+import { scoreForFailedAttempts } from './missionRules.js'
+import SafiCoach from './safi/SafiCoach.jsx'
+import { useSafiCoach } from './safi/useSafiCoach.js'
 import './MissionScreens.css'
 import './Mission5.css'
 
-const missionIds = [1, 2, 3, 4, 5]
 const simulatedFields = [
   { label: 'Cardholder name', placeholder: 'SIMULATION ONLY' },
   { label: 'Card number', placeholder: '0000 0000 0000 0000' },
@@ -13,15 +14,8 @@ const simulatedFields = [
   { label: 'Security code', placeholder: '000' },
 ]
 
-function ProgressHeader({ completedMissionIds }) {
-  const completed = new Set(completedMissionIds)
-  return <header className="mission-screen-heading mission5-header">
-    <div className="mission-progress mission5-progress" aria-label="Mission 5 of 5">
-      {missionIds.map((id) => <i key={id} className={id === 5 ? 'current' : completed.has(id) ? 'done' : ''} />)}
-    </div>
-    <div className="mission-title-row"><span className="mission5-shield" aria-hidden="true">★</span><h1>Mission 5: Reward Trap</h1></div>
-    <p>One final message will test your online safety skills.</p>
-  </header>
+function Mission5Icon() {
+  return <span className="mission5-shield" aria-hidden="true">★</span>
 }
 
 function StarIcon() {
@@ -31,15 +25,14 @@ function StarIcon() {
   </svg>
 }
 
-function MissionModal({ dialogRef, points, warning, hint, onShowHint, onContinue }) {
+function MissionModal({ dialogRef, points, warning, coach, onContinue }) {
   return <dialog ref={dialogRef} className="welcome-info-dialog mission5-modal" aria-labelledby={warning ? 'mission5-warning-title' : 'mission5-progress-title'} onCancel={(event) => event.preventDefault()}>
     {warning ? <>
       <h2 id="mission5-warning-title">What should you do?</h2>
       <p className="mission5-warning-copy">Be careful! Legitimate rewards never ask for your full credit card details.</p>
-      {hint && <p className="mission5-safi-hint"><img src={safiAvatar} alt="" />Safi: Stop before sharing. Check the offer with a trusted adult and report the suspicious message.</p>}
+      {coach}
       <div className="mission5-modal-actions">
-        {!hint && <button className="mission5-hint-button" type="button" onClick={onShowHint}>Safi Hint</button>}
-        <button className="game-button" type="button" onClick={onContinue}>{hint ? 'I Understand' : 'Continue'}</button>
+        <button className="game-button" type="button" onClick={onContinue}>Continue</button>
       </div>
     </> : <>
       <StarIcon />
@@ -63,15 +56,18 @@ function FakeRewardForm({ onFieldFocus }) {
   </form>
 }
 
-export default function Mission5({ onBack, onSuccess, onAttempt, completedMissionIds = [], totalScore = 0, testMode = false }) {
+export default function Mission5({ onBack, onSuccess, onAttempt, completedMissionIds = [], missionScores = {}, totalScore = 0, testMode = false, playerId = null, sessionToken = null }) {
   const [step, setStep] = useState(0)
-  const [hint, setHint] = useState(false)
   const [decision, setDecision] = useState('')
+  const challengeId = step === 3 ? 'decision' : 'reward'
+  const safi = useSafiCoach({ playerId, sessionToken, missionId: 5, challengeId })
   const [pendingDecision, setPendingDecision] = useState(null)
   const [completed, setCompleted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
   const [connectionError, setConnectionError] = useState(false)
+  const [failedAttempts, setFailedAttempts] = useState(0)
+  const [earnedScore, setEarnedScore] = useState(0)
   const dialogRef = useRef(null)
   const points = totalScore
   const dialogOpen = step === 0 || step === 2
@@ -90,8 +86,8 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
 
   function showWarning() {
     if (step === 1) {
-      setHint(false)
       setStep(2)
+      safi.ask('form_focused')
     }
   }
 
@@ -111,6 +107,7 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
       return
     }
     const accepted = serverResult ? serverResult.correct : safe
+    if (!accepted) setFailedAttempts((count) => count + 1)
     if (safe && !accepted) {
       setApiError('Your choice could not be verified. Please try again.')
       setPendingDecision(null)
@@ -120,17 +117,31 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
     setPendingDecision(null)
     setDecision(safe ? 'safe' : 'unsafe')
     if (safe && accepted) {
+      safi.clear()
       setCompleted(true)
-      onSuccess?.(serverResult ?? { mission_score: 0 })
+      const missionScore = completedMissionIds.includes(5)
+        ? (missionScores[5] ?? 0)
+        : (serverResult?.mission_score ?? scoreForFailedAttempts(failedAttempts))
+      setEarnedScore(missionScore)
+      onSuccess?.({ ...(serverResult ?? {}), mission_score: missionScore })
+    } else if (!safe) {
+      safi.ask('unsafe_choice')
     }
     setSubmitting(false)
   }
 
   return <main className="mission-screen mission5-screen">
-    <BackButton onBack={onBack} />
     <div className="mission5-content">
       {testMode && <p className="mission5-test-banner" role="status">DEVELOPMENT TEST MODE · Mock score: 400 points · Progress is not saved</p>}
-      <ProgressHeader completedMissionIds={completedMissionIds} />
+      <MissionHeader
+        missionId={5}
+        completedMissionIds={completedMissionIds}
+        onBack={onBack}
+        icon={<Mission5Icon />}
+        title="Mission 5: Reward Trap"
+        titleId="mission5-title"
+        description="One final message will test your online safety skills."
+      />
       {step === 0 && <p className="mission5-underlay-copy">Your final challenge is ready. Stay alert when an offer asks for private information.</p>}
       {step === 1 && <section className="mission5-stage" aria-labelledby="mission5-reward-title">
         <div className="mission5-reward-card">
@@ -149,8 +160,10 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
             <button type="button" className={decision === 'safe' ? 'chosen safe' : ''} disabled={completed || submitting} onClick={() => makeDecision(true)}>Stop and report the suspicious message</button>
             <button type="button" className={decision === 'unsafe' ? 'chosen unsafe' : ''} disabled={completed || submitting} onClick={() => makeDecision(false)}>Continue and share personal information</button>
           </div>
+          <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={5} challengeId="decision" scene="reward-trap" coach={safi} />
           {decision === 'unsafe' && <aside className="mission-feedback mission5-choice-feedback" role="status"><strong>That would put private information at risk.</strong><span>Real rewards should not need full card details. Stop and report the message instead, and ask a trusted adult for help.</span></aside>}
           {decision === 'safe' && <aside className="mission-feedback mission5-choice-feedback safe-feedback" role="status"><strong>Good choice! You stopped the scam.</strong><span>Legitimate rewards don’t ask for full card information in a surprise message. Report it and check with a trusted adult.</span></aside>}
+          {completed && <p className="mission5-earned-score">You earned {earnedScore} points in this mission.</p>}
           {apiError && <aside className="mission-feedback mission5-choice-feedback" role="alert">{apiError}</aside>}
           {connectionError && <button className="mission-next mission5-finish" type="button" disabled={submitting} onClick={() => makeDecision(pendingDecision)}>{submitting ? 'Retrying…' : 'Retry Connection'}</button>}
           {submitting && <p className="mission5-simulation-note" role="status">Saving your decision…</p>}
@@ -158,6 +171,6 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
         </div>
       </section>}
     </div>
-    <MissionModal dialogRef={dialogRef} points={points} warning={step === 2} hint={hint} onShowHint={() => setHint(true)} onContinue={continueFromDialog} />
+    <MissionModal dialogRef={dialogRef} points={points} warning={step === 2} onContinue={continueFromDialog} coach={step === 2 ? <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={5} challengeId="reward" scene="reward-trap" coach={safi} /> : null} />
   </main>
 }

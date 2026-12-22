@@ -6,7 +6,7 @@
   min-height: 100dvh;
   overflow-x: clip;
   overflow-y: auto;
-  padding: 14px 18px 22px;
+  padding: 18px 18px 22px;
   background:
     linear-gradient(180deg, #101a51e8, #12184bcc 56%, #131547e8),
     url('./assets/cyber-city-wide.webp') center / cover fixed;
@@ -44,9 +44,8 @@
   min-width: 0;
 }
 
-.mission3-screen .back-button {
-  position: static;
-  flex: none;
+.mission3-screen .mission-header {
+  width: min(100%, 760px);
 }
 
 .mission3-brand-text {
@@ -512,7 +511,7 @@
     padding: 0;
   }
 
-  .mission3-safi img {
+  .mission3-safi > img {
     display: none;
   }
 

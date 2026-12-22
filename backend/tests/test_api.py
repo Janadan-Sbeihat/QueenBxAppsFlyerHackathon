@@ -1,7 +1,9 @@
 from datetime import datetime, timezone
+from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from postgrest.exceptions import APIError
 
 from app.main import app, database
 
@@ -30,6 +32,11 @@ class Query:
         self.payload = payload
         return self
 
+    def update(self, payload):
+        self.operation = "update"
+        self.payload = payload
+        return self
+
     def eq(self, key, value):
         self.filters.append((key, value))
         return self
@@ -49,10 +56,19 @@ class Query:
             if self.table_name == "players":
                 row.update(id=self.client.next_player_id, created_at=datetime.now(timezone.utc))
                 self.client.next_player_id += 1
+            if self.table_name == "mission_sessions":
+                row.setdefault("id", self.client.next_session_id)
+                self.client.next_session_id += 1
+            if self.table_name == "mission_results":
+                row.setdefault("score", 0)
             rows.append(row)
             return Result([row])
 
         matches = [row for row in rows if all(row.get(key) == value for key, value in self.filters)]
+        if self.operation == "update":
+            for row in matches:
+                row.update(self.payload)
+            return Result(matches)
         if self.order_key:
             matches.sort(key=lambda row: row.get(self.order_key))
         if self.maximum is not None:
@@ -60,7 +76,7 @@ class Query:
         return Result(matches)
 
 
-class Rpc:
+class LegacyAttemptRpc:
     def __init__(self, client, args):
         self.client = client
         self.args = args
@@ -68,8 +84,61 @@ class Rpc:
     def execute(self):
         player_id = self.args["p_player_id"]
         mission_id = self.args["p_mission_id"]
+        correct = self.args["p_correct"]
+        missions = self.client.tables.setdefault("mission_results", [])
+        mission_row = next((row for row in missions if (
+            row["player_id"], row["mission_id"]
+        ) == (player_id, mission_id)), None)
+        if mission_row:
+            mission_row["attempts"] += 1
+            mission_row["completed"] = mission_row["completed"] or correct
+            mission_row.setdefault("score", 0)
+        else:
+            mission_row = {
+                "player_id": player_id,
+                "mission_id": mission_id,
+                "attempts": 1,
+                "completed": correct,
+                "score": 0,
+            }
+            missions.append(mission_row)
+        return Result(mission_row)
+
+
+class Rpc:
+    def __init__(self, client, name, args):
+        self.client = client
+        self.name = name
+        self.args = args
+
+    def execute(self):
+        if self.name == "get_player_leaderboard":
+            totals = []
+            for player in self.client.tables["players"]:
+                missions = [row for row in self.client.tables["mission_results"]
+                            if row["player_id"] == player["id"] and row["completed"]]
+                totals.append({"nickname": player["nickname"], "total_score": sum(r["score"] for r in missions),
+                               "completed_mission_count": len(missions)})
+            totals.sort(key=lambda row: (-row["total_score"], row["nickname"]))
+            previous, rank = None, 0
+            for index, row in enumerate(totals, 1):
+                if row["total_score"] != previous:
+                    rank = index
+                row["rank"] = rank
+                previous = row["total_score"]
+            return Result(totals[:self.args["p_limit"]])
+
+        player_id = self.args["p_player_id"]
+        mission_id = self.args["p_mission_id"]
         stage = self.args["p_stage_key"]
         correct = self.args["p_correct"]
+        request_id = self.args["p_request_id"]
+        receipts = self.client.tables.setdefault("mission_attempt_requests", {})
+        receipt_key = (player_id, request_id)
+        if receipt_key in receipts:
+            cached_mission, cached_stage, response = receipts[receipt_key]
+            assert (cached_mission, cached_stage) == (mission_id, stage)
+            return Result(response)
         stage_rows = self.client.tables.setdefault("mission_stage_results", [])
         stage_row = next((row for row in stage_rows if (
             row["player_id"], row["mission_id"], row["stage_key"]
@@ -81,7 +150,7 @@ class Rpc:
         else:
             previous_attempts = stage_row["attempts"] if stage_row else 0
             attempts = previous_attempts + 1
-            stage_score = max(55, 100 - 15 * previous_attempts) if correct and mission_id in (1, 2) else 0
+            stage_score = max(55, 100 - 15 * previous_attempts) if correct else 0
             if stage_row:
                 stage_row.update(attempts=attempts, completed=correct, score=stage_score)
             else:
@@ -117,7 +186,7 @@ class Rpc:
         mission_rows = self.client.tables.setdefault("mission_results", [])
         mission = next(row for row in mission_rows if row["player_id"] == player_id and row["mission_id"] == mission_id)
         completed_rows = [row for row in mission_rows if row["player_id"] == player_id and row["completed"]]
-        return Result({
+        response = {
             "correct": correct,
             "attempts": attempts,
             "mission_completed": mission["completed"],
@@ -126,19 +195,89 @@ class Rpc:
             "total_score": sum(row["score"] for row in completed_rows),
             "completed_mission_ids": sorted(row["mission_id"] for row in completed_rows),
             "mission_scores": {row["mission_id"]: row["score"] for row in completed_rows},
+        }
+        receipts[receipt_key] = (mission_id, stage, response)
+        return Result(response)
+
+
+class CompleteMission4Rpc:
+    def __init__(self, client, args):
+        self.client = client
+        self.args = args
+
+    def execute(self):
+        player_id = self.args["p_player_id"]
+        sessions = [
+            row for row in self.client.tables.get("mission_sessions", [])
+            if row["player_id"] == player_id and row["mission_id"] == 4
+        ]
+        session = sessions[0] if sessions else None
+        if (
+            not session
+            or not session.get("phone_resolved")
+            or not session.get("school_resolved")
+            or not session.get("completed")
+            or session.get("current_round") != "done"
+        ):
+            raise AssertionError("Finish both Social Hub rounds first")
+        missions = self.client.tables.setdefault("mission_results", [])
+        mission_row = next((row for row in missions if (
+            row["player_id"], row["mission_id"]
+        ) == (player_id, 4)), None)
+        if mission_row:
+            if not mission_row.get("completed"):
+                mission_row["attempts"] = (mission_row.get("attempts") or 0) + 1
+            mission_row["completed"] = True
+            if not mission_row.get("score"):
+                mission_row["score"] = 200
+        else:
+            mission_row = {
+                "player_id": player_id,
+                "mission_id": 4,
+                "attempts": 1,
+                "completed": True,
+                "score": 200,
+            }
+            missions.append(mission_row)
+        completed_rows = [row for row in missions if row["player_id"] == player_id and row["completed"]]
+        return Result({
+            "mission_completed": True,
+            "mission_score": mission_row["score"],
+            "total_score": sum(row["score"] for row in completed_rows),
+            "completed_mission_ids": sorted(row["mission_id"] for row in completed_rows),
+            "mission_scores": {row["mission_id"]: row["score"] for row in completed_rows},
         })
 
 
 class FakeClient:
     def __init__(self):
-        self.tables = {"players": [], "player_sessions": [], "mission_results": [], "mission_stage_results": []}
+        self.tables = {
+            "players": [],
+            "player_sessions": [],
+            "mission_results": [],
+            "mission_stage_results": [],
+            "mission_sessions": [],
+        }
         self.next_player_id = 1
+        self.next_session_id = 1
+        self.missing_complete_mission_4 = False
 
     def table(self, name):
         return Query(self, name)
 
-    def rpc(self, _name, args):
-        return Rpc(self, args)
+    def rpc(self, name, args):
+        if name == "record_mission_attempt":
+            return LegacyAttemptRpc(self, args)
+        if name == "complete_mission_4":
+            if self.missing_complete_mission_4:
+                raise APIError({
+                    "message": "Could not find the function public.complete_mission_4",
+                    "code": "PGRST202",
+                    "hint": None,
+                    "details": None,
+                })
+            return CompleteMission4Rpc(self, args)
+        return Rpc(self, name, args)
 
 
 @pytest.fixture
@@ -181,12 +320,15 @@ def test_server_evaluates_answers_and_awards_score_from_server_attempt_count(api
     player = create_player(test_client)
     headers = {"Authorization": f"Bearer {player['session_token']}"}
     url = f"/api/players/{player['id']}/missions/1/attempts"
-    wrong = test_client.post(url, headers=headers, json={"stage": "identity", "answers": ["name"]})
+    wrong_id = str(uuid4())
+    right_id = str(uuid4())
+    wrong = test_client.post(url, headers=headers, json={"stage": "identity", "answers": ["name"], "request_id": wrong_id})
     assert wrong.status_code == 200
     assert wrong.json()["correct"] is False
     right = test_client.post(url, headers=headers, json={
         "stage": "identity",
         "answers": ["name", "school", "address", "routine", "photo"],
+        "request_id": right_id,
     })
     assert right.status_code == 200
     assert right.json()["mission_completed"] is True
@@ -209,7 +351,7 @@ def test_client_cannot_send_a_correct_claim_or_score(api):
     response = test_client.post(
         f"/api/players/{player['id']}/missions/1/attempts",
         headers={"Authorization": f"Bearer {player['session_token']}"},
-        json={"stage": "identity", "answers": [], "correct": True, "score": 9999},
+        json={"stage": "identity", "answers": [], "request_id": str(uuid4()), "correct": True, "score": 9999},
     )
     assert response.status_code == 422
 
@@ -221,7 +363,7 @@ def test_mission_4_is_unavailable_and_mission_2_requires_mission_1(api):
     unavailable = test_client.post(
         f"/api/players/{player['id']}/missions/4/attempts",
         headers=headers,
-        json={"stage": "decision", "answers": "profile"},
+        json={"stage": "decision", "answers": "profile", "request_id": str(uuid4())},
     )
     assert unavailable.status_code == 404
     out_of_order = test_client.post(
@@ -229,6 +371,7 @@ def test_mission_4_is_unavailable_and_mission_2_requires_mission_1(api):
         headers=headers,
         json={
             "stage": "detective",
+            "request_id": str(uuid4()),
             "answers": {
                 "alex123": "risky",
                 "12345678": "weak",
@@ -242,6 +385,19 @@ def test_mission_4_is_unavailable_and_mission_2_requires_mission_1(api):
     assert out_of_order.status_code == 409
 
 
+def test_mission_3_requires_both_mission_1_and_2(api):
+    test_client, client = api
+    player = create_player(test_client)
+    headers = {"Authorization": f"Bearer {player['session_token']}"}
+    url = f"/api/players/{player['id']}/missions/3/attempts"
+    payload = {"stage": "inspect", "answers": ["address", "signin"], "request_id": str(uuid4())}
+    assert test_client.post(url, headers=headers, json=payload).status_code == 409
+    client.tables["mission_results"].append({"player_id": player["id"], "mission_id": 1, "completed": True, "score": 100})
+    assert test_client.post(url, headers=headers, json={**payload, "request_id": str(uuid4())}).status_code == 409
+    client.tables["mission_results"].append({"player_id": player["id"], "mission_id": 2, "completed": True, "score": 300})
+    assert test_client.post(url, headers=headers, json={**payload, "request_id": str(uuid4())}).status_code == 200
+
+
 def test_legacy_boolean_completion_endpoint_is_disabled(api):
     test_client, _ = api
     player = create_player(test_client)
@@ -251,3 +407,83 @@ def test_legacy_boolean_completion_endpoint_is_disabled(api):
         json={"correct": True},
     )
     assert response.status_code == 410
+
+
+def test_mission_3_and_5_award_points_and_persist_them(api):
+    test_client, client = api
+    player = create_player(test_client)
+    headers = {"Authorization": f"Bearer {player['session_token']}"}
+
+    def submit(mission, stage, answers, request_id=None):
+        return test_client.post(
+            f"/api/players/{player['id']}/missions/{mission}/attempts",
+            headers=headers,
+            json={"stage": stage, "answers": answers, "request_id": request_id or str(uuid4())},
+        )
+
+    assert submit(1, "identity", ["name", "school", "address", "routine", "photo"]).json()["mission_score"] == 100
+    assert submit(2, "detective", {"alex123": "risky", "12345678": "weak", "password2026": "weak", "MyDog2020": "risky", "Blue!River#Moon47": "stronger", "Sun-Coffee-Planet-82": "stronger"}).status_code == 200
+    assert submit(2, "build", ["River", "Planet", "Tiger", "Purple", "47", "!"]).status_code == 200
+    m2 = submit(2, "secure", {"selected": ["change", "two-factor", "sessions", "logout", "recovery"], "transfer": "logout"})
+    assert m2.json()["mission_score"] == 300
+    wrong = submit(3, "inspect", ["address"])
+    assert wrong.json()["stage_score"] == 0
+    inspected = submit(3, "inspect", ["address", "signin"])
+    assert inspected.json()["stage_score"] == 85
+    decision = submit(3, "decision", "profile")
+    assert decision.json()["mission_completed"] is True
+    assert decision.json()["mission_score"] == 185
+    blocked = submit(5, "decision", "stop_report")
+    assert blocked.status_code == 409
+    client.tables["mission_results"].append({
+        "player_id": player["id"], "mission_id": 4, "completed": True, "score": 0, "attempts": 1,
+    })
+    assert submit(5, "decision", "share_personal_info").json()["stage_score"] == 0
+    final = submit(5, "decision", "stop_report")
+    assert final.json()["mission_score"] == 85
+    assert final.json()["total_score"] == 670
+    progress = test_client.get(f"/api/players/{player['id']}/progress", headers=headers).json()
+    assert progress["mission_scores"] == {"1": 100, "2": 300, "3": 185, "4": 0, "5": 85}
+    assert len(client.tables["mission_stage_results"]) == 7
+
+
+def test_request_id_retry_is_idempotent_and_new_request_after_lost_response_is_counted_once(api):
+    test_client, _ = api
+    player = create_player(test_client)
+    headers = {"Authorization": f"Bearer {player['session_token']}"}
+    url = f"/api/players/{player['id']}/missions/1/attempts"
+    request_id = str(uuid4())
+    payload = {"stage": "identity", "answers": ["name"], "request_id": request_id}
+    first = test_client.post(url, headers=headers, json=payload).json()
+    retry = test_client.post(url, headers=headers, json=payload).json()
+    assert first == retry
+    assert retry["attempts"] == 1
+    successful = test_client.post(url, headers=headers, json={
+        "stage": "identity", "answers": ["name", "school", "address", "routine", "photo"], "request_id": str(uuid4()),
+    }).json()
+    assert successful["attempts"] == 2
+    assert successful["stage_score"] == 85
+    replay = test_client.post(url, headers=headers, json={
+        "stage": "identity", "answers": ["name"], "request_id": str(uuid4()),
+    }).json()
+    assert replay["attempts"] == 2
+    assert replay["stage_score"] == 85
+
+
+def test_leaderboard_ties_use_shared_rank_and_never_expose_player_ids(api):
+    test_client, client = api
+    first = create_player(test_client)
+    second_response = test_client.post("/api/players", json={"nickname": "Ari"})
+    third_response = test_client.post("/api/players", json={"nickname": "Noa"})
+    second, third = second_response.json(), third_response.json()
+    client.tables["mission_results"].extend([
+        {"player_id": first["id"], "mission_id": 1, "completed": True, "score": 100},
+        {"player_id": second["id"], "mission_id": 1, "completed": True, "score": 100},
+        {"player_id": third["id"], "mission_id": 1, "completed": True, "score": 85},
+    ])
+    response = test_client.get("/api/leaderboard?limit=3")
+    assert response.status_code == 200
+    rows = response.json()
+    assert [row["rank"] for row in rows] == [1, 1, 3]
+    assert [row["nickname"] for row in rows] == ["Ari", "Luna", "Noa"]
+    assert all("id" not in row and "player_id" not in row for row in rows)

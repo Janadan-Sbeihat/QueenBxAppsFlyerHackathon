@@ -1,7 +1,9 @@
+import re
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
 
 MISSION_COUNT = 5
@@ -43,6 +45,7 @@ class MissionAttempt(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     stage: str = Field(min_length=1, max_length=32, strict=True)
+    request_id: UUID
     answers: Any
 
     @field_validator("answers")
@@ -80,3 +83,89 @@ class MissionAttemptResult(BaseModel):
     total_score: int
     completed_mission_ids: list[int]
     mission_scores: dict[int, int]
+
+
+class LeaderboardEntry(BaseModel):
+    rank: int
+    nickname: str
+    total_score: int
+    completed_mission_count: int
+
+
+class SocialSession(BaseModel):
+    session_id: int
+    mission_id: int = 4
+    round_id: Literal["phone", "school", "done"]
+    phone_resolved: bool
+    school_resolved: bool
+    completed: bool
+
+
+_SUMMARY_TOKEN = (
+    r"(?:AGREE|DECLINE|GREETING|INTENT_TO_SHARE|NEGATION|OFFER|REFUSAL|SAFE_CHAT|"
+    r"TOPIC_\[PHONE\]|TOPIC_\[PLACE\]|TOPIC_\[SCHOOL\]|UNCLEAR)"
+)
+
+
+class HintEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    session_id: int = Field(ge=1)
+    round_id: Literal["phone", "school"]
+    context_id: Literal["riley_asked_phone", "riley_asked_school"]
+    summary: str = Field(min_length=1, max_length=180, pattern=rf"^{_SUMMARY_TOKEN}(?: {_SUMMARY_TOKEN})*$")
+
+    @model_validator(mode="after")
+    def context_matches_round(self):
+        expected = {"phone": "riley_asked_phone", "school": "riley_asked_school"}[self.round_id]
+        parts = self.summary.split(" ")
+        if self.context_id != expected or len(parts) != len(set(parts)):
+            raise ValueError("Mission 4 hint context does not match the round.")
+        return self
+
+
+class HintResponse(BaseModel):
+    available: bool
+    result: Literal["safe", "risky", "uncertain", "coach"] | None = None
+    caption: str = ""
+    suggested_reply: str = ""
+    message: str = ""
+
+
+_COACH_SIGNAL = (
+    r"(?:EMPTY|LENGTH_SHORT|LENGTH_OK|REPEATED|UNIQUE|PERSONAL|NO_PERSONAL|"
+    r"COMMON|UNCOMMON|VARIED|NOT_VARIED)"
+)
+
+
+class CoachEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mission_id: Literal[1, 2, 3, 5]
+    challenge_id: str = Field(min_length=1, max_length=32, strict=True)
+    event_id: str = Field(min_length=1, max_length=32, strict=True)
+    signals: list[str] = Field(default_factory=list, max_length=12)
+
+    @field_validator("signals")
+    @classmethod
+    def allowlisted_signals(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("Coach signals must be unique.")
+        for signal in value:
+            if not isinstance(signal, str) or not re.fullmatch(_COACH_SIGNAL, signal):
+                raise ValueError("Coach signals must be allowlisted.")
+        return value
+
+    @model_validator(mode="after")
+    def known_scenario(self):
+        from .safi_scenarios import scenario_for, signals_are_safe
+
+        if scenario_for(self.mission_id, self.challenge_id, self.event_id) is None:
+            raise ValueError("Safi only accepts a known mission, challenge, and event.")
+        if not signals_are_safe(self.mission_id, self.challenge_id, self.signals):
+            raise ValueError("Safi only accepts allowlisted signals for this challenge.")
+        return self
+
+
+class ResolveRound(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    session_id: int = Field(ge=1)
+    outcome: Literal["safe_reply"]

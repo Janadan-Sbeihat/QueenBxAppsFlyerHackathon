@@ -1,27 +1,40 @@
 import hashlib
 import logging
 import secrets
-from typing import Annotated
+from typing import Annotated, Literal
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Path
+from fastapi import Depends, FastAPI, Header, HTTPException, Path, Query, Request
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from postgrest.exceptions import APIError
 from supabase import Client
 
-from .db import DatabaseNotConfigured, get_supabase
+from .db import DatabaseNotConfigured, get_supabase, load_env
 from .evaluation import InvalidAttempt, evaluate_attempt
+from .mission4_logic import public_session
 from .models import (
     MISSION_COUNT,
     PLAYABLE_MISSION_IDS,
+    CoachEvent,
+    HintEvent,
+    HintResponse,
     MissionAttempt,
     MissionAttemptResult,
+    LeaderboardEntry,
     Player,
     PlayerCreate,
     PlayerSession,
     Progress,
+    ResolveRound,
+    SocialSession,
 )
+from .repository import get_repository as load_repository
+from .safi_hints import generate_coach, generate_hint
 
 logger = logging.getLogger(__name__)
+mission4_logger = logging.getLogger("cyber_escape.mission4")
+load_env()
 app = FastAPI(title="Cyber Escape API", version="2.0.0")
 MissionId = Annotated[int, Path(ge=1, le=MISSION_COUNT)]
 
@@ -33,10 +46,27 @@ def database() -> Client:
         raise HTTPException(status_code=503, detail="Database is not configured") from error
 
 
+def get_repository(client: Client = Depends(database)):
+    return load_repository(client)
+
+
+Repo = Annotated[object, Depends(get_repository)]
+
+
 @app.exception_handler(APIError)
 def supabase_error(_request, error: APIError):
     logger.exception("Supabase request failed: %s", error)
     return JSONResponse(status_code=502, content={"detail": "Database request failed"})
+
+
+@app.exception_handler(RequestValidationError)
+async def validation_error(request: Request, error: RequestValidationError):
+    # Mission 4 bodies stay structured. Do not echo a rejected payload.
+    if "/missions/4" in request.url.path:
+        return JSONResponse(status_code=422, content={"detail": "Mission 4 only accepts structured event fields."})
+    if request.url.path.endswith("/safi/hints"):
+        return JSONResponse(status_code=422, content={"detail": "Safi only accepts a known mission, challenge, and event."})
+    return await request_validation_exception_handler(request, error)
 
 
 def get_player(client: Client, player_id: int) -> dict:
@@ -123,6 +153,17 @@ def read_progress(player: dict = Depends(authenticated_player), client: Client =
     }
 
 
+@app.get("/api/leaderboard", response_model=list[LeaderboardEntry])
+def read_leaderboard(
+    limit: Annotated[int, Query(ge=1, le=100)] = 50,
+    client: Client = Depends(database),
+):
+    rows = client.rpc("get_player_leaderboard", {"p_limit": limit}).execute().data
+    if not isinstance(rows, list):
+        raise HTTPException(status_code=502, detail="Invalid leaderboard response")
+    return rows
+
+
 def require_previous_progress(client: Client, player_id: int, mission_id: int, stage: str) -> None:
     rows = (
         client.table("mission_results")
@@ -133,7 +174,7 @@ def require_previous_progress(client: Client, player_id: int, mission_id: int, s
         .data
     )
     completed = {row["mission_id"] for row in rows}
-    required_missions = {2: {1}, 3: {1, 2}, 5: {1, 2, 3}}.get(mission_id, set())
+    required_missions = {2: {1}, 3: {1, 2}, 5: {1, 2, 3, 4}}.get(mission_id, set())
     if not required_missions.issubset(completed):
         raise HTTPException(status_code=409, detail="Complete the previous mission first")
 
@@ -176,12 +217,13 @@ def submit_mission_attempt(
 
     require_previous_progress(client, player["id"], mission_id, attempt.stage)
     result = client.rpc(
-        "record_mission_stage_attempt",
+        "record_mission_stage_attempt_v2",
         {
             "p_player_id": player["id"],
             "p_mission_id": mission_id,
             "p_stage_key": attempt.stage,
             "p_correct": correct,
+            "p_request_id": str(attempt.request_id),
         },
     ).execute().data
     if not isinstance(result, dict):
@@ -192,3 +234,39 @@ def submit_mission_attempt(
 @app.post("/api/players/{player_id}/missions/{mission_id}", status_code=410)
 def legacy_mission_attempt():
     raise HTTPException(status_code=410, detail="Use the answer-validated attempts endpoint")
+
+
+@app.post("/api/players/{player_id}/missions/4/session", response_model=SocialSession)
+def start_social_hub(repo: Repo, player: dict = Depends(authenticated_player)):
+    return public_session(repo.start_session(player["id"]))
+
+
+@app.post("/api/players/{player_id}/missions/4/hints", response_model=HintResponse)
+def social_hub_hint(event: HintEvent, repo: Repo, player: dict = Depends(authenticated_player)):
+    repo.assert_hint(player["id"], event.session_id, event.round_id)
+    hint = generate_hint(event.round_id, event.context_id, event.summary)
+    mission4_logger.info("mission4 hint available=%s result=%s", hint["available"], hint["result"])
+    return hint
+
+
+@app.post("/api/players/{player_id}/safi/hints", response_model=HintResponse)
+def safi_coach_hint(event: CoachEvent, player: dict = Depends(authenticated_player)):
+    hint = generate_coach(event.mission_id, event.challenge_id, event.event_id, event.signals)
+    mission4_logger.info(
+        "safi coach mission=%s challenge=%s event=%s available=%s",
+        event.mission_id,
+        event.challenge_id,
+        event.event_id,
+        hint["available"],
+    )
+    return hint
+
+
+@app.post("/api/players/{player_id}/missions/4/rounds/{round_id}/resolve", response_model=SocialSession)
+def resolve_social_round(
+    round_id: Literal["phone", "school"],
+    body: ResolveRound,
+    repo: Repo,
+    player: dict = Depends(authenticated_player),
+):
+    return public_session(repo.resolve_round(player["id"], body.session_id, round_id))

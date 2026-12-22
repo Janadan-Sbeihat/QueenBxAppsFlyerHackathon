@@ -1,8 +1,10 @@
 import { useState } from 'react'
-import BackButton from './BackButton.jsx'
-import safi from './assets/mission-map/safi-mission-map.png'
+import MissionHeader from './MissionHeader.jsx'
 import envelope from './assets/mission-map/phishing.svg'
 import { requestErrorMessage } from './missionProgress.js'
+import { scoreForFailedAttempts } from './missionRules.js'
+import SafiCoach from './safi/SafiCoach.jsx'
+import { useSafiCoach } from './safi/useSafiCoach.js'
 import './Mission3.css'
 
 const clues = [
@@ -19,16 +21,6 @@ const nextChoices = [
   { id: 'open', label: 'Open the link and sign in' },
   { id: 'share', label: 'Send the link to a friend' },
   { id: 'profile', label: 'Open My Profile from the game menu' },
-]
-
-const inspectHints = [
-  'Open the preview, then compare the link destination with the game website.',
-  'Read the message again. Would the real game ask you to sign in from a surprise note?',
-]
-
-const actionHints = [
-  'A surprise link is a risky way to check a reward. Use a path you already know inside the game.',
-  'Think about where you would normally look for a profile badge.',
 ]
 
 function sameSet(selected, expected) {
@@ -129,36 +121,49 @@ export default function Mission3({
   onAttempt,
   nickname = '',
   completedMissionIds = [],
+  missionScores = {},
+  playerId = null,
+  sessionToken = null,
 }) {
   const playerName = nickname.trim() || 'player'
-  const completedCount = completedMissionIds.length
   const [previewOpen, setPreviewOpen] = useState(false)
   const [selected, setSelected] = useState([])
   const [inspectChecked, setInspectChecked] = useState(false)
   const [step, setStep] = useState(1)
   const [choice, setChoice] = useState('')
   const [actionChecked, setActionChecked] = useState(false)
-  const [hintIndex, setHintIndex] = useState(0)
-  const [hint, setHint] = useState('')
   const [complete, setComplete] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
   const [connectionError, setConnectionError] = useState(false)
+  const challengeId = step === 1 ? 'inspect' : 'decision'
+  const safi = useSafiCoach({ playerId, sessionToken, missionId: 3, challengeId })
+  const [inspectFailures, setInspectFailures] = useState(0)
+  const [decisionFailures, setDecisionFailures] = useState(0)
+  const [savedMissionScore, setSavedMissionScore] = useState(null)
+  const inspectScore = scoreForFailedAttempts(inspectFailures)
+  const decisionScore = scoreForFailedAttempts(decisionFailures)
+  const missionScore = Number.isInteger(savedMissionScore)
+    ? savedMissionScore
+    : completedMissionIds.includes(3) ? (missionScores[3] ?? 0) : inspectScore + decisionScore
 
   const inspectResult = inspectFeedback(selected)
   const nextResult = actionFeedback(choice)
 
   function toggleClue(id) {
     if (inspectChecked || step !== 1) return
+    safi.clear()
     setSelected((current) => (
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
     ))
   }
 
   function showHint() {
-    const hints = step === 1 ? inspectHints : actionHints
-    setHint(hints[hintIndex % hints.length])
-    setHintIndex((current) => current + 1)
+    if (step === 1 && !previewOpen) {
+      safi.ask('preview_needed')
+      return
+    }
+    safi.ask('hint_requested')
   }
 
   async function checkInspect() {
@@ -178,12 +183,14 @@ export default function Mission3({
     const accepted = serverResult ? serverResult.correct : result.ok
     setInspectChecked(true)
     if (accepted) {
+      safi.clear()
       setStep(2)
-      setHint('')
       setSubmitting(false)
       return
     }
+    setInspectFailures((current) => current + 1)
     onResult(false)
+    safi.ask('incorrect_inspect')
     setSubmitting(false)
   }
 
@@ -207,8 +214,16 @@ export default function Mission3({
     }
     const accepted = serverResult ? serverResult.correct : result.ok
     setActionChecked(true)
-    onResult(accepted, serverResult)
-    if (accepted) setComplete(true)
+    if (!accepted) setDecisionFailures((current) => current + 1)
+    const savedScore = serverResult?.mission_score
+    onResult(accepted, serverResult ?? (accepted ? { mission_score: missionScore } : null))
+    if (accepted) {
+      safi.clear()
+      if (Number.isInteger(savedScore)) setSavedMissionScore(savedScore)
+      setComplete(true)
+    } else {
+      safi.ask('incorrect_decision')
+    }
     setSubmitting(false)
   }
 
@@ -219,63 +234,27 @@ export default function Mission3({
 
   return (
     <main className="mission3-screen">
-      <header className="mission3-topbar">
-        <div className="mission3-brand">
-          <BackButton onBack={onBack} />
-          <div className="mission3-brand-text">
-            <svg viewBox="0 0 56 64" aria-hidden="true">
-              <defs>
-                <linearGradient id="mission3-crest" x2="0" y2="1">
-                  <stop stopColor="#1bcbff" /><stop offset="1" stopColor="#0940c8" />
-                </linearGradient>
-              </defs>
-              <path d="M28 3Q43 11 53 11V28Q53 50 28 61Q3 50 3 28V11Q13 11 28 3Z"
-                fill="url(#mission3-crest)" stroke="#5afcff" strokeWidth="4" strokeLinejoin="round" />
-              <path d="M20 29v-5a8 8 0 0 1 16 0v5" fill="none" stroke="white" strokeWidth="4" />
-              <rect x="15" y="26" width="26" height="18" rx="4" fill="white" />
-              <path d="M28 33v5" stroke="#0751c8" strokeWidth="4" strokeLinecap="round" />
-            </svg>
-            <span>Cyber Escape</span>
-          </div>
-        </div>
-
-        <ol className="mission3-progress" aria-label="Mission 3 of 5">
-          {[1, 2, 3, 4, 5].map((id) => {
-            const done = completedMissionIds.includes(id)
-            const current = id === 3
-            return (
-              <li
-                key={id}
-                className={`${done ? 'done' : ''} ${current ? 'current' : ''}`.trim()}
-                aria-current={current ? 'step' : undefined}
-              >
-                {id}
-              </li>
-            )
-          })}
-        </ol>
-
-        <p className="mission3-counter" aria-live="polite">
-          <strong>{completedCount} / 5</strong>
-          <span>missions complete</span>
-        </p>
-      </header>
-
-      <div className="mission3-heading">
-        <img src={envelope} alt="" width="72" height="62" />
-        <div>
-          <h1>Mission 3: Scam Zone</h1>
-          <p>The Profile Check</p>
-        </div>
-      </div>
+      <MissionHeader
+        missionId={3}
+        completedMissionIds={completedMissionIds}
+        onBack={onBack}
+        icon={<img className="mission-header-icon" src={envelope} alt="" />}
+        title="Mission 3: Scam Zone"
+        titleId="mission3-title"
+        description="The Profile Check"
+      />
 
       <div className="mission3-layout">
         <aside className="mission3-safi">
-          <img src={safi} alt="Safi, your robot guide" width="160" height="204" />
-          <button className="mission3-hint-button" type="button" onClick={showHint}>
-            Safi Hint
-          </button>
-          {hint && <p className="mission3-hint" role="status">{hint}</p>}
+          <SafiCoach
+            playerId={playerId}
+            sessionToken={sessionToken}
+            missionId={3}
+            challengeId={challengeId}
+            scene="scam-zone"
+            coach={safi}
+            onAsk={showHint}
+          />
         </aside>
 
         <article className="mission3-message" aria-labelledby="mission3-message-title">
@@ -362,6 +341,7 @@ export default function Mission3({
                     className={`mission3-choice ${choice === item.id ? 'chosen' : ''} ${actionChecked && item.id === 'profile' ? 'right' : ''} ${actionChecked && choice === item.id && item.id !== 'profile' ? 'wrong' : ''}`}
                     onClick={() => {
                       if (!complete) {
+                        safi.clear()
                         setChoice(item.id)
                         setActionChecked(false)
                       }
@@ -383,7 +363,7 @@ export default function Mission3({
           <div className="mission3-check-wrap">
             {complete ? (
               <button className="mission3-check" type="button" onClick={onBack}>
-                Back to Mission Map
+                Mission Complete · {missionScore} points · Back to Mission Map
               </button>
             ) : step === 1 ? (
               inspectChecked && !inspectResult.ok ? (

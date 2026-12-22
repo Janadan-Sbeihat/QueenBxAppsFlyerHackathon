@@ -24,6 +24,16 @@ export function requestErrorMessage(error, fallback) {
   return error?.message || fallback
 }
 
+export function newAttemptRequestId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
+  const bytes = globalThis.crypto?.getRandomValues?.(new Uint8Array(16))
+  if (!bytes) throw new Error('Secure request identifiers are unavailable in this browser.')
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 export function loadCompletedMissionIds() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey))
@@ -35,6 +45,7 @@ export function loadCompletedMissionIds() {
 }
 
 export function saveCompletedMissionIds(ids) {
+  if (!Array.isArray(ids)) return
   try {
     localStorage.setItem(storageKey, JSON.stringify(ids))
   } catch {
@@ -47,7 +58,7 @@ export function loadMissionScores() {
     const saved = JSON.parse(localStorage.getItem(scoreStorageKey))
     if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
     return Object.fromEntries(Object.entries(saved).filter(([id, score]) => (
-      ['1', '2', '3', '5'].includes(id) && Number.isInteger(score) && score >= 0
+      ['1', '2', '3', '4', '5'].includes(id) && Number.isInteger(score) && score >= 0
     )))
   } catch {
     return {}
@@ -55,6 +66,7 @@ export function loadMissionScores() {
 }
 
 export function saveMissionScores(scores) {
+  if (!scores || typeof scores !== 'object' || Array.isArray(scores)) return
   try {
     localStorage.setItem(scoreStorageKey, JSON.stringify(scores))
   } catch {
@@ -85,16 +97,18 @@ export function markBadgeNoticeShown(playerKeyValue) {
   }
 }
 
-async function request(path, { method = 'GET', body, sessionToken } = {}) {
+async function request(path, { method = 'GET', body, sessionToken, timeoutMs, signal } = {}) {
   const headers = {}
   if (body) headers['Content-Type'] = 'application/json'
   if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`
+  const signals = [signal, timeoutMs ? AbortSignal.timeout(timeoutMs) : null].filter(Boolean)
   let response
   try {
     response = await fetch(`/api${path}`, {
       method,
       headers,
       body: body ? JSON.stringify(body) : undefined,
+      signal: signals.length > 1 ? AbortSignal.any(signals) : signals[0],
     })
   } catch (cause) {
     const error = new Error('The game server could not be reached.')
@@ -129,14 +143,43 @@ function loadSavedPlayer() {
   }
 }
 
+export function getSavedPlayerNickname() {
+  return loadSavedPlayer()?.nickname || ''
+}
+
+function invalidSessionError(message) {
+  const error = new Error(message)
+  error.status = 502
+  return error
+}
+
+function requireProgress(progress) {
+  if (!Array.isArray(progress?.completed_mission_ids)
+    || !progress.mission_scores
+    || typeof progress.mission_scores !== 'object'
+    || Array.isArray(progress.mission_scores)
+    || !Number.isInteger(progress.total_score)) {
+    throw invalidSessionError('The game server did not return saved mission progress.')
+  }
+  return progress
+}
+
+function requirePlayerSession(player) {
+  if (!Number.isInteger(player?.id) || typeof player.nickname !== 'string' || typeof player.session_token !== 'string' || !player.session_token) {
+    throw invalidSessionError('The game server did not start a valid player session.')
+  }
+  return requireProgress(player)
+}
+
 function fromProgress(id, nickname, sessionToken, progress) {
+  const saved = requireProgress(progress)
   return {
     id,
     nickname,
     sessionToken,
-    completedMissionIds: progress.completed_mission_ids,
-    missionScores: progress.mission_scores,
-    totalScore: progress.total_score,
+    completedMissionIds: saved.completed_mission_ids,
+    missionScores: saved.mission_scores,
+    totalScore: saved.total_score,
   }
 }
 
@@ -155,7 +198,7 @@ export async function startPlayer(nickname, { replaceInvalidSession = false } = 
     }
   }
 
-  const player = await request('/players', { method: 'POST', body: { nickname } })
+  const player = requirePlayerSession(await request('/players', { method: 'POST', body: { nickname } }))
   try {
     localStorage.setItem(playerKey, JSON.stringify({
       id: player.id,
@@ -168,10 +211,50 @@ export async function startPlayer(nickname, { replaceInvalidSession = false } = 
   return fromProgress(player.id, player.nickname, player.session_token, player)
 }
 
-export function submitMissionAttempt(playerId, sessionToken, missionId, stage, answers) {
+export function submitMissionAttempt(playerId, sessionToken, missionId, stage, answers, requestId) {
   return request(`/players/${playerId}/missions/${missionId}/attempts`, {
     method: 'POST',
     sessionToken,
-    body: { stage, answers },
+    body: { stage, answers, request_id: requestId },
+  }).then(requireProgress)
+}
+
+export function loadPlayerProgress(playerId, sessionToken) {
+  return request(`/players/${playerId}/progress`, { sessionToken }).then(requireProgress)
+}
+
+export function startSocialHubSession(playerId, sessionToken) {
+  return request(`/players/${playerId}/missions/4/session`, { method: 'POST', sessionToken })
+}
+
+export function requestSocialHubHint(playerId, sessionToken, event, timeoutMs, signal) {
+  return request(`/players/${playerId}/missions/4/hints`, {
+    method: 'POST',
+    sessionToken,
+    body: event,
+    timeoutMs,
+    signal,
   })
+}
+
+export function requestSafiCoach(playerId, sessionToken, event, timeoutMs, signal) {
+  return request(`/players/${playerId}/safi/hints`, {
+    method: 'POST',
+    sessionToken,
+    body: event,
+    timeoutMs,
+    signal,
+  })
+}
+
+export function resolveSocialHubRound(playerId, sessionToken, roundId, sessionId) {
+  return request(`/players/${playerId}/missions/4/rounds/${roundId}/resolve`, {
+    method: 'POST',
+    sessionToken,
+    body: { session_id: sessionId, outcome: 'safe_reply' },
+  })
+}
+
+export function fetchLeaderboard(limit = 50) {
+  return request(`/leaderboard?limit=${encodeURIComponent(limit)}`)
 }

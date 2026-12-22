@@ -1,0 +1,143 @@
+.mission-header {
+  position: relative;
+  z-index: 1;
+  width: min(100%, 760px);
+  margin: 0 auto 22px;
+  text-align: center;
+}
+
+.mission-header .back-button {
+  position: fixed;
+}
+
+.mission-header .mission-progress {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin: 0 0 18px;
+}
+
+.mission-header .mission-progress i {
+  width: 58px;
+  height: 16px;
+  border-radius: 999px;
+  background: linear-gradient(#827edf, #6767c9);
+  box-shadow: inset 0 2px 3px #bec4ff70;
+}
+
+.mission-header .mission-progress i.done,
+.mission-header .mission-progress i.current {
+  background: linear-gradient(#16e8ff, #05b9eb);
+  box-shadow: 0 0 12px #00dfff99, inset 0 2px 3px #c5ffffaa;
+}
+
+.mission-header .mission-progress i.current {
+  outline: 3px solid #c9a6ff;
+  outline-offset: 3px;
+}
+
+.mission-challenge-label {
+  margin: 0 0 10px;
+  color: #bca7ff;
+  font-size: 0.78rem;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.mission-header .mission-title-row {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 18px;
+}
+
+.mission-header .mission-title-row h1 {
+  margin: 0;
+  max-width: 100%;
+  min-width: 0;
+  color: #fff;
+  font-size: clamp(2.1rem, 4.2vw, 3.5rem);
+  font-weight: 850;
+  letter-spacing: -0.035em;
+  line-height: 1.08;
+  text-wrap: balance;
+  text-shadow: 0 3px 0 #273e91, 0 0 22px #59caff77;
+}
+
+.mission-header .mission-symbol,
+.mission-header .mission-header-icon {
+  flex: none;
+  width: clamp(54px, 6vw, 76px);
+  height: auto;
+  color: #27e2ff;
+  filter: drop-shadow(0 0 10px #00ceffb3);
+}
+
+.mission-header-copy {
+  max-width: 640px;
+  margin: 12px auto 0;
+  color: #e9edff;
+  font-size: clamp(1.05rem, 1.8vw, 1.45rem);
+  line-height: 1.35;
+  text-shadow: 0 2px 4px #060a2b;
+}
+
+@media (max-width: 700px) {
+  .mission-header {
+    margin-bottom: 16px;
+  }
+
+  .mission3-screen .mission-header,
+  .mission4-screen .mission-header {
+    padding-top: 58px;
+  }
+
+  .mission-header .mission-progress {
+    gap: 7px;
+    margin-bottom: 14px;
+  }
+
+  .mission-header .mission-progress i {
+    width: min(46px, 14vw);
+    height: 13px;
+  }
+
+  .mission-header .mission-title-row {
+    gap: 12px;
+  }
+
+  .mission-header .mission-title-row h1 {
+    max-width: 100%;
+    font-size: clamp(1.7rem, 8vw, 2.4rem);
+  }
+
+  .mission-header .mission-symbol,
+  .mission-header .mission-header-icon {
+    width: 46px;
+  }
+
+  .mission-header-copy {
+    font-size: 1.05rem;
+  }
+}
+
+@media (max-height: 760px) and (min-width: 701px) {
+  .mission-header {
+    margin-bottom: 12px;
+  }
+
+  .mission-header .mission-progress {
+    margin-bottom: 10px;
+  }
+
+  .mission-header .mission-title-row h1 {
+    font-size: 2.5rem;
+  }
+
+  .mission-header-copy {
+    margin-top: 6px;
+    font-size: 1.15rem;
+  }
+}

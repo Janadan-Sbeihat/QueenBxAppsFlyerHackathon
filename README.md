@@ -1,6 +1,6 @@
 # QueenBxAppsFlyerHackathon
 
-**Cyber Escape** is a child-focused online safety game. The frontend introduces Safi, collects a nickname, and lets the player progress through Missions 1, 2, 3, and 5. Mission 4 is shown as locked and is not implemented. Mission 5 is a phishing-awareness simulation and never collects card data.
+**Cyber Escape** is a child-focused online safety game. The frontend introduces Safi, collects a nickname, and lets the player progress through Missions 1, 2, 3, 4, and 5. Mission 4 is a Social Hub chat with live Safi hints. Mission 5 is a phishing-awareness simulation and never collects card data.
 
 ## Project layout
 
@@ -13,10 +13,12 @@
 
 1. Create a Supabase project.
 2. In its SQL Editor, run `backend/supabase/schema.sql` for a new database.
-3. Run every SQL file in `backend/supabase/migrations/` in order. On a database that already has the original schema, run the migrations only.
+3. Run every SQL file in `backend/supabase/migrations/` in filename order: `0002_sessions_and_server_scoring.sql`, `0003_scoring_leaderboard_idempotency.sql`, `0004_mission4_sessions.sql`, then `0005_mission4_scoring.sql`. On a database that already has the original schema, run the migrations only. Do not re-run `0003_scoring_leaderboard_idempotency.sql` on a database that already applied it; that file truncates player data. `0006_mission4_score_backfill.sql` is a proposed data repair for completed Mission 4 rows saved with score 0; do not run it without review.
 4. Copy `.env.example` to the repository root as `.env`, then set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from the project settings. The secret key is server-only and must never be placed in frontend code.
 
-The API stores only nickname, mission stage choices, completion, attempts, scores, and a hash of each random session token. It does not store passwords or card details.
+The API stores only nickname, mission stage choices, completion, attempts, scores, Mission 4 chat round state, and a hash of each random session token. It does not store passwords, card details, or Mission 4 chat drafts.
+
+Safi's spoken hints use `OPENAI_API_KEY` in the repo-root `.env`. `OPENAI_MODEL` defaults to `gpt-4o-mini`, and `SAFI_HINT_TIMEOUT_SECONDS` defaults to `8`. With no key, or if the provider is slow, Safi shows a short availability message and the browser still blocks a clearly risky reply.
 
 ## Run locally on Windows
 
@@ -107,15 +109,32 @@ Response example:
 }
 ```
 
-Supported stages are Mission 1 `identity`; Mission 2 `detective`, `build`, and `secure`; Mission 3 `inspect` and `decision`; Mission 5 `decision`. Mission 5 stores only the choice (`stop_report` or `share_personal_info`); it never receives simulated form contents.
+Supported stages are Mission 1 `identity`; Mission 2 `detective`, `build`, and `secure`; Mission 3 `inspect` and `decision`; Mission 5 `decision`. Mission 5 stores only the choice (`stop_report` or `share_personal_info`); it never receives simulated form contents. Mission 5 also requires Mission 4 to be complete.
+
+### Play Mission 4
+
+These routes require the same bearer token:
+
+| Method | Path | Description |
+|---|---|---|
+| `POST` | `/api/players/{id}/missions/4/session` | Starts or resumes the Social Hub chat |
+| `POST` | `/api/players/{id}/missions/4/hints` | Asks Safi to judge an allowlisted summary |
+| `POST` | `/api/players/{id}/missions/4/rounds/{round_id}/resolve` | Saves a safe reply for that round |
+
+Mission 4 hint requests carry a session id, round id, fictional context id, and an allowlisted summary such as `REFUSAL` or `TOPIC_[PHONE]`. Resolve requests carry a session id and `safe_reply`. Neither includes the player's draft. Completing both rounds records Mission 4 and awards 200 points once. Hints, unfinished rounds, and duplicate completion requests do not add points.
+
+### Ask Safi in Missions 1, 2, 3, and 5
+
+`POST /api/players/{id}/safi/hints` requires the bearer token. It accepts a mission id, challenge id, event id, and, for the password builder only, allowlisted game signals. The server looks up the fictional scenario from those IDs. The request does not include drafts, passwords, or card details, and it does not change scores or unlocks.
 
 ### Status and errors
 
 - `GET /api/health`: checks configuration and Supabase connectivity.
 - `401`: missing or invalid bearer token.
-- `404`: unknown player or unavailable mission (Mission 4 is not playable).
+- `403`: Mission 4 was opened before Mission 3 is complete.
+- `404`: unknown player or unavailable mission.
 - `409`: a previous mission or stage is incomplete.
-- `422`: invalid nickname, stage, or answer shape.
+- `422`: invalid nickname, stage, answer shape, or Mission 4 event fields.
 - `502`: Supabase request failed.
 - `503`: Supabase environment is not configured.
 
@@ -133,6 +152,8 @@ From `frontend/`:
 
 ```powershell
 npm.cmd run build
+npm test
+node --test src/socialHubRules.test.mjs src/safi/coachEvent.test.mjs tests/missionRules.test.js
 ```
 
 Backend tests use a fake Supabase client and do not need project credentials. Real database connectivity requires the Supabase environment variables and migrations above.
