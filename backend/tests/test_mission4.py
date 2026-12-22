@@ -2,6 +2,7 @@ import json
 import os
 import unittest
 from unittest.mock import patch
+from uuid import uuid4
 
 from fastapi.testclient import TestClient
 
@@ -52,7 +53,7 @@ class Mission4Tests(unittest.TestCase):
             response = self.client.post(
                 f"/api/players/{self.player_id}/missions/{mission_id}/attempts",
                 headers=self.headers,
-                json=body,
+                json={**body, "request_id": str(uuid4())},
             )
             self.assertEqual(response.status_code, 200, response.text)
 
@@ -145,7 +146,7 @@ class Mission4Tests(unittest.TestCase):
         blocked = self.client.post(
             f"/api/players/{self.player_id}/missions/5/attempts",
             headers=self.headers,
-            json={"stage": "decision", "answers": "stop_report"},
+            json={"stage": "decision", "answers": "stop_report", "request_id": str(uuid4())},
         )
         self.assertEqual(blocked.status_code, 200)
         self.assertTrue(blocked.json()["mission_completed"])
@@ -154,7 +155,7 @@ class Mission4Tests(unittest.TestCase):
         response = self.client.post(
             f"/api/players/{self.player_id}/missions/5/attempts",
             headers=self.headers,
-            json={"stage": "decision", "answers": "stop_report"},
+            json={"stage": "decision", "answers": "stop_report", "request_id": str(uuid4())},
         )
         self.assertEqual(response.status_code, 409)
 

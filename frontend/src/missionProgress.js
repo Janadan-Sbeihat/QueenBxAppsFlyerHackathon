@@ -24,6 +24,16 @@ export function requestErrorMessage(error, fallback) {
   return error?.message || fallback
 }
 
+export function newAttemptRequestId() {
+  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID()
+  const bytes = globalThis.crypto?.getRandomValues?.(new Uint8Array(16))
+  if (!bytes) throw new Error('Secure request identifiers are unavailable in this browser.')
+  bytes[6] = (bytes[6] & 0x0f) | 0x40
+  bytes[8] = (bytes[8] & 0x3f) | 0x80
+  const hex = [...bytes].map((byte) => byte.toString(16).padStart(2, '0')).join('')
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`
+}
+
 export function loadCompletedMissionIds() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey))
@@ -197,11 +207,11 @@ export async function startPlayer(nickname, { replaceInvalidSession = false } = 
   return fromProgress(player.id, player.nickname, player.session_token, player)
 }
 
-export function submitMissionAttempt(playerId, sessionToken, missionId, stage, answers) {
+export function submitMissionAttempt(playerId, sessionToken, missionId, stage, answers, requestId) {
   return request(`/players/${playerId}/missions/${missionId}/attempts`, {
     method: 'POST',
     sessionToken,
-    body: { stage, answers },
+    body: { stage, answers, request_id: requestId },
   }).then(requireProgress)
 }
 
@@ -239,4 +249,8 @@ export function resolveSocialHubRound(playerId, sessionToken, roundId, sessionId
     sessionToken,
     body: { session_id: sessionId, outcome: 'safe_reply' },
   })
+}
+
+export function fetchLeaderboard(limit = 50) {
+  return request(`/leaderboard?limit=${encodeURIComponent(limit)}`)
 }

@@ -1,6 +1,7 @@
 import re
 from datetime import datetime
 from typing import Any, Literal
+from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -44,6 +45,7 @@ class MissionAttempt(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     stage: str = Field(min_length=1, max_length=32, strict=True)
+    request_id: UUID
     answers: Any
 
     @field_validator("answers")
@@ -81,6 +83,13 @@ class MissionAttemptResult(BaseModel):
     total_score: int
     completed_mission_ids: list[int]
     mission_scores: dict[int, int]
+
+
+class LeaderboardEntry(BaseModel):
+    rank: int
+    nickname: str
+    total_score: int
+    completed_mission_count: int
 
 
 class SocialSession(BaseModel):

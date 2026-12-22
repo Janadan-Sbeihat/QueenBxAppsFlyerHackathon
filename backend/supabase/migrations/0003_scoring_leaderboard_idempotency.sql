@@ -1,27 +1,43 @@
--- Mission 4 Social Hub sessions, and Mission 5 now requires Mission 4.
--- Run after 0002_sessions_and_server_scoring.sql. Safe to run again.
+-- Extend stage scoring to Missions 3 and 5, cache submission responses for
+-- retry safety, and expose a public-safe leaderboard. Run after migration 0002.
 
-create table if not exists public.mission_sessions (
-  id bigint generated always as identity primary key,
+begin;
+
+create table if not exists public.mission_attempt_requests (
   player_id bigint not null references public.players(id) on delete cascade,
-  mission_id integer not null default 4 check (mission_id = 4),
-  current_round text not null default 'phone' check (current_round in ('phone', 'school', 'done')),
-  phone_resolved boolean not null default false,
-  school_resolved boolean not null default false,
-  completed boolean not null default false,
+  request_id uuid not null,
+  mission_id integer not null check (mission_id in (1, 2, 3, 5)),
+  stage_key text not null,
+  response jsonb not null,
   created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  unique (player_id, mission_id)
+  primary key (player_id, request_id),
+  check (
+    (mission_id = 1 and stage_key = 'identity') or
+    (mission_id = 2 and stage_key in ('detective', 'build', 'secure')) or
+    (mission_id = 3 and stage_key in ('inspect', 'decision')) or
+    (mission_id = 5 and stage_key = 'decision')
+  )
 );
 
-alter table public.mission_sessions enable row level security;
-grant select, insert, update, delete on public.mission_sessions to service_role;
+-- Reset existing game data so all players begin with the new scoring rules.
+-- Explicit table list and no CASCADE keep the deletion scope reviewable.
+truncate table
+  public.mission_attempt_requests,
+  public.player_sessions,
+  public.mission_stage_results,
+  public.mission_results,
+  public.players
+restart identity;
 
-create or replace function public.record_mission_stage_attempt(
+alter table public.mission_attempt_requests enable row level security;
+grant select, insert, update, delete on public.mission_attempt_requests to service_role;
+
+create or replace function public.record_mission_stage_attempt_v2(
   p_player_id bigint,
   p_mission_id integer,
   p_stage_key text,
-  p_correct boolean
+  p_correct boolean,
+  p_request_id uuid
 )
 returns jsonb
 language plpgsql
@@ -31,6 +47,7 @@ as $$
 declare
   v_stage public.mission_stage_results%rowtype;
   v_mission public.mission_results%rowtype;
+  v_cached public.mission_attempt_requests%rowtype;
   v_previous_attempts integer := 0;
   v_attempts integer;
   v_stage_score integer := 0;
@@ -39,7 +56,11 @@ declare
   v_total_score integer := 0;
   v_completed_ids integer[] := '{}'::integer[];
   v_scores jsonb := '{}'::jsonb;
+  v_response jsonb;
 begin
+  if p_request_id is null then
+    raise exception 'Submission request id is required' using errcode = '22023';
+  end if;
   if p_mission_id not in (1, 2, 3, 5) then
     raise exception 'Mission is not available' using errcode = '22023';
   end if;
@@ -50,6 +71,19 @@ begin
     (p_mission_id = 5 and p_stage_key = 'decision')
   ) then
     raise exception 'Mission stage is not available' using errcode = '22023';
+  end if;
+
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtextextended(p_player_id::text || ':' || p_request_id::text, 0)
+  );
+  select * into v_cached
+  from public.mission_attempt_requests
+  where player_id = p_player_id and request_id = p_request_id;
+  if found then
+    if v_cached.mission_id <> p_mission_id or v_cached.stage_key <> p_stage_key then
+      raise exception 'Submission request id was reused for another stage' using errcode = '22023';
+    end if;
+    return v_cached.response;
   end if;
 
   if (p_mission_id = 2 and not exists (
@@ -66,8 +100,8 @@ begin
       )) or
      (p_mission_id = 5 and not exists (
         select 1 from public.mission_results
-        where player_id = p_player_id and mission_id in (1, 2, 3, 4) and completed
-        group by player_id having count(*) = 4
+        where player_id = p_player_id and mission_id in (1, 2, 3) and completed
+        group by player_id having count(*) = 3
       )) or
      (p_mission_id = 2 and p_stage_key = 'build' and not exists (
         select 1 from public.mission_stage_results
@@ -84,7 +118,9 @@ begin
     raise exception 'Complete the previous mission stage first' using errcode = '22023';
   end if;
 
-  perform pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtext(p_player_id::text || ':' || p_mission_id::text));
+  perform pg_catalog.pg_advisory_xact_lock(
+    pg_catalog.hashtext(p_player_id::text || ':' || p_mission_id::text)
+  );
   select * into v_stage
   from public.mission_stage_results
   where player_id = p_player_id and mission_id = p_mission_id and stage_key = p_stage_key
@@ -101,7 +137,7 @@ begin
     else
       v_attempts := 1;
     end if;
-    if p_correct and p_mission_id in (1, 2) then
+    if p_correct then
       v_stage_score := greatest(55, 100 - 15 * v_previous_attempts);
     end if;
     v_result_correct := p_correct;
@@ -146,7 +182,7 @@ begin
   select coalesce(jsonb_object_agg(mission_id::text, score), '{}'::jsonb)
     into v_scores from public.mission_results where player_id = p_player_id and completed;
 
-  return jsonb_build_object(
+  v_response := jsonb_build_object(
     'correct', v_result_correct,
     'attempts', v_attempts,
     'mission_completed', v_mission.completed,
@@ -156,12 +192,64 @@ begin
     'completed_mission_ids', v_completed_ids,
     'mission_scores', v_scores
   );
+  insert into public.mission_attempt_requests (
+    player_id, request_id, mission_id, stage_key, response
+  ) values (p_player_id, p_request_id, p_mission_id, p_stage_key, v_response);
+
+  return v_response;
 end;
 $$;
-
-revoke execute on function public.record_mission_stage_attempt(bigint, integer, text, boolean)
+revoke execute on function public.record_mission_stage_attempt_v2(bigint, integer, text, boolean, uuid)
   from public, anon, authenticated;
-grant execute on function public.record_mission_stage_attempt(bigint, integer, text, boolean)
+grant execute on function public.record_mission_stage_attempt_v2(bigint, integer, text, boolean, uuid)
   to service_role;
 
+create or replace function public.get_player_leaderboard(p_limit integer default 50)
+returns jsonb
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  with totals as (
+    select
+      p.id as private_sort_id,
+      p.nickname,
+      coalesce(sum(mr.score) filter (where mr.completed), 0)::integer as total_score,
+      (count(mr.mission_id) filter (where mr.completed))::integer as completed_mission_count
+    from public.players as p
+    left join public.mission_results as mr on mr.player_id = p.id
+    group by p.id, p.nickname
+  ), ranked as (
+    select
+      private_sort_id,
+      nickname,
+      total_score,
+      completed_mission_count,
+      pg_catalog.rank() over (order by total_score desc)::integer as player_rank
+    from totals
+  )
+  select coalesce(
+    jsonb_agg(
+      jsonb_build_object(
+        'rank', player_rank,
+        'nickname', nickname,
+        'total_score', total_score,
+        'completed_mission_count', completed_mission_count
+      )
+      order by total_score desc, nickname collate "C", private_sort_id
+    ),
+    '[]'::jsonb
+  )
+  from (
+    select * from ranked
+    order by total_score desc, nickname collate "C", private_sort_id
+    limit greatest(1, least(coalesce(p_limit, 50), 100))
+  ) as top_players;
+$$;
+revoke execute on function public.get_player_leaderboard(integer) from public, anon, authenticated;
+grant execute on function public.get_player_leaderboard(integer) to service_role;
+
 notify pgrst, 'reload schema';
+
+commit;

@@ -13,7 +13,7 @@
 
 1. Create a Supabase project.
 2. In its SQL Editor, run `backend/supabase/schema.sql` for a new database.
-3. Run every SQL file in `backend/supabase/migrations/` in order. On a database that already has the original schema, run the migrations only.
+3. Run every SQL file in `backend/supabase/migrations/` in filename order: `0002_sessions_and_server_scoring.sql`, `0003_scoring_leaderboard_idempotency.sql`, then `0004_mission4_sessions.sql`. On a database that already has the original schema, run the migrations only. Do not re-run `0003_scoring_leaderboard_idempotency.sql` on a database that already applied it; that file truncates player data.
 4. Copy `.env.example` to the repository root as `.env`, then set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from the project settings. The secret key is server-only and must never be placed in frontend code.
 
 The API stores only nickname, mission stage choices, completion, attempts, scores, Mission 4 chat round state, and a hash of each random session token. It does not store passwords, card details, or Mission 4 chat drafts.
@@ -152,7 +152,8 @@ From `frontend/`:
 
 ```powershell
 npm.cmd run build
-node --test src/socialHubRules.test.mjs src/safi/coachEvent.test.mjs
+npm test
+node --test src/socialHubRules.test.mjs src/safi/coachEvent.test.mjs tests/missionRules.test.js
 ```
 
 Backend tests use a fake Supabase client and do not need project credentials. Real database connectivity requires the Supabase environment variables and migrations above.

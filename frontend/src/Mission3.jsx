@@ -2,6 +2,7 @@ import { useState } from 'react'
 import BackButton from './BackButton.jsx'
 import envelope from './assets/mission-map/phishing.svg'
 import { requestErrorMessage } from './missionProgress.js'
+import { scoreForFailedAttempts } from './missionRules.js'
 import SafiCoach from './safi/SafiCoach.jsx'
 import { useSafiCoach } from './safi/useSafiCoach.js'
 import './Mission3.css'
@@ -120,6 +121,7 @@ export default function Mission3({
   onAttempt,
   nickname = '',
   completedMissionIds = [],
+  missionScores = {},
   playerId = null,
   sessionToken = null,
 }) {
@@ -137,6 +139,11 @@ export default function Mission3({
   const [connectionError, setConnectionError] = useState(false)
   const challengeId = step === 1 ? 'inspect' : 'decision'
   const safi = useSafiCoach({ playerId, sessionToken, missionId: 3, challengeId })
+  const [inspectFailures, setInspectFailures] = useState(0)
+  const [decisionFailures, setDecisionFailures] = useState(0)
+  const inspectScore = scoreForFailedAttempts(inspectFailures)
+  const decisionScore = scoreForFailedAttempts(decisionFailures)
+  const missionScore = completedMissionIds.includes(3) ? (missionScores[3] ?? 0) : inspectScore + decisionScore
 
   const inspectResult = inspectFeedback(selected)
   const nextResult = actionFeedback(choice)
@@ -179,6 +186,7 @@ export default function Mission3({
       setSubmitting(false)
       return
     }
+    setInspectFailures((current) => current + 1)
     onResult(false)
     safi.ask('incorrect_inspect')
     setSubmitting(false)
@@ -204,7 +212,8 @@ export default function Mission3({
     }
     const accepted = serverResult ? serverResult.correct : result.ok
     setActionChecked(true)
-    onResult(accepted, serverResult)
+    if (!accepted) setDecisionFailures((current) => current + 1)
+    onResult(accepted, serverResult ?? (accepted ? { mission_score: missionScore } : null))
     if (accepted) {
       safi.clear()
       setComplete(true)
@@ -390,7 +399,7 @@ export default function Mission3({
           <div className="mission3-check-wrap">
             {complete ? (
               <button className="mission3-check" type="button" onClick={onBack}>
-                Back to Mission Map
+                Mission Complete · {missionScore} points · Back to Mission Map
               </button>
             ) : step === 1 ? (
               inspectChecked && !inspectResult.ok ? (

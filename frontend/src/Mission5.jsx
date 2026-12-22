@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import BackButton from './BackButton.jsx'
 import { requestErrorMessage } from './missionProgress.js'
+import { scoreForFailedAttempts } from './missionRules.js'
 import SafiCoach from './safi/SafiCoach.jsx'
 import { useSafiCoach } from './safi/useSafiCoach.js'
 import './MissionScreens.css'
@@ -63,7 +64,7 @@ function FakeRewardForm({ onFieldFocus }) {
   </form>
 }
 
-export default function Mission5({ onBack, onSuccess, onAttempt, completedMissionIds = [], totalScore = 0, testMode = false, playerId = null, sessionToken = null }) {
+export default function Mission5({ onBack, onSuccess, onAttempt, completedMissionIds = [], missionScores = {}, totalScore = 0, testMode = false, playerId = null, sessionToken = null }) {
   const [step, setStep] = useState(0)
   const [decision, setDecision] = useState('')
   const challengeId = step === 3 ? 'decision' : 'reward'
@@ -73,6 +74,8 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
   const [submitting, setSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
   const [connectionError, setConnectionError] = useState(false)
+  const [failedAttempts, setFailedAttempts] = useState(0)
+  const [earnedScore, setEarnedScore] = useState(0)
   const dialogRef = useRef(null)
   const points = totalScore
   const dialogOpen = step === 0 || step === 2
@@ -112,6 +115,7 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
       return
     }
     const accepted = serverResult ? serverResult.correct : safe
+    if (!accepted) setFailedAttempts((count) => count + 1)
     if (safe && !accepted) {
       setApiError('Your choice could not be verified. Please try again.')
       setPendingDecision(null)
@@ -123,7 +127,11 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
     if (safe && accepted) {
       safi.clear()
       setCompleted(true)
-      onSuccess?.(serverResult ?? { mission_score: 0 })
+      const missionScore = completedMissionIds.includes(5)
+        ? (missionScores[5] ?? 0)
+        : (serverResult?.mission_score ?? scoreForFailedAttempts(failedAttempts))
+      setEarnedScore(missionScore)
+      onSuccess?.({ ...(serverResult ?? {}), mission_score: missionScore })
     } else if (!safe) {
       safi.ask('unsafe_choice')
     }
@@ -156,6 +164,7 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
           <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={5} challengeId="decision" scene="reward-trap" coach={safi} />
           {decision === 'unsafe' && <aside className="mission-feedback mission5-choice-feedback" role="status"><strong>That would put private information at risk.</strong><span>Real rewards should not need full card details. Stop and report the message instead, and ask a trusted adult for help.</span></aside>}
           {decision === 'safe' && <aside className="mission-feedback mission5-choice-feedback safe-feedback" role="status"><strong>Good choice! You stopped the scam.</strong><span>Legitimate rewards don’t ask for full card information in a surprise message. Report it and check with a trusted adult.</span></aside>}
+          {completed && <p className="mission5-earned-score">You earned {earnedScore} points in this mission.</p>}
           {apiError && <aside className="mission-feedback mission5-choice-feedback" role="alert">{apiError}</aside>}
           {connectionError && <button className="mission-next mission5-finish" type="button" disabled={submitting} onClick={() => makeDecision(pendingDecision)}>{submitting ? 'Retrying…' : 'Retry Connection'}</button>}
           {submitting && <p className="mission5-simulation-note" role="status">Saving your decision…</p>}
