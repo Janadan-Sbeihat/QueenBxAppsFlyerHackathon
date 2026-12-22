@@ -1,6 +1,8 @@
 import safi from './assets/mission-map/safi-mission-map.png'
 import laptop from './assets/mission-map/laptop.svg'
 import password from './assets/mission-map/password.svg'
+import phishing from './assets/mission-map/phishing.svg'
+import privacy from './assets/mission-map/privacy.svg'
 import castle from './assets/mission-map/castle.svg'
 import BackButton from './BackButton.jsx'
 import MissionCity from './MissionCity.jsx'
@@ -9,8 +11,11 @@ import './MissionMap.css'
 const missions = [
   { id: 1, title: 'Know Your Space', icon: laptop, x: 25, y: 82, mobileX: 64 },
   { id: 2, title: 'Create Strong Passwords', icon: password, x: 40, y: 66, mobileX: 35 },
+  { id: 3, title: 'Spot Online Tricks', icon: phishing, x: 54, y: 51, mobileX: 65 },
+  { id: 4, title: 'Protect Your Privacy', icon: privacy, x: 69, y: 36, mobileX: 35 },
   { id: 5, title: 'Be a Cyber Hero!', icon: castle, x: 85, y: 22, mobileX: 63 },
 ]
+const playableMissionIds = [1, 2, 3, 5]
 
 // Each segment belongs to its destination. Both routes start at Safi's platform.
 const segments = missions.map(({ id, x, y, mobileX }, index) => {
@@ -95,8 +100,8 @@ function MapHeader({ onBack, completed }) {
 
 export default function MissionMap({ onBack, onSelectMission, completedMissionIds = [], badgeNotice = null }) {
   const completed = new Set(completedMissionIds)
-  const nextMission = missions.find(({ id }) => !completed.has(id))
-  const completedAvailable = missions.filter(({ id }) => completed.has(id)).length
+  const nextMission = missions.find(({ id }) => playableMissionIds.includes(id) && !completed.has(id))
+  const completedAvailable = missions.filter(({ id }) => playableMissionIds.includes(id) && completed.has(id)).length
 
   return (
     <main className="mission-map">
@@ -118,9 +123,9 @@ export default function MissionMap({ onBack, onSelectMission, completedMissionId
         </div>
         <ol className="mission-map-list">
           {missions.map(({ id, title, icon, x, y, mobileX }, index) => {
-            const done = completed.has(id)
-            const current = id === nextMission?.id
-            const locked = !done && !current
+            const done = id !== 4 && completed.has(id)
+            const current = id !== 4 && id === nextMission?.id
+            const locked = id === 4 || (!done && !current)
             return (
               <li key={id} style={{
                 '--x': `${x}%`, '--y': `${y}%`,
