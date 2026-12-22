@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import BackButton from './BackButton.jsx'
 import safiAvatar from './assets/mission-map/safi-mission-map.png'
+import { requestErrorMessage } from './missionProgress.js'
 import './MissionScreens.css'
 import './Mission5.css'
 
@@ -62,14 +63,17 @@ function FakeRewardForm({ onFieldFocus }) {
   </form>
 }
 
-export default function Mission5({ onBack, onSuccess, completedMissionIds = [], testMode = false }) {
+export default function Mission5({ onBack, onSuccess, onAttempt, completedMissionIds = [], totalScore = 0, testMode = false }) {
   const [step, setStep] = useState(0)
   const [hint, setHint] = useState(false)
   const [decision, setDecision] = useState('')
+  const [pendingDecision, setPendingDecision] = useState(null)
   const [completed, setCompleted] = useState(false)
+  const [submitting, setSubmitting] = useState(false)
+  const [apiError, setApiError] = useState('')
+  const [connectionError, setConnectionError] = useState(false)
   const dialogRef = useRef(null)
-  const priorMissions = completedMissionIds.filter((id) => id >= 1 && id <= 4)
-  const points = priorMissions.length * 100
+  const points = totalScore
   const dialogOpen = step === 0 || step === 2
 
   useEffect(() => {
@@ -91,13 +95,35 @@ export default function Mission5({ onBack, onSuccess, completedMissionIds = [], 
     }
   }
 
-  function makeDecision(safe) {
-    if (completed) return
-    setDecision(safe ? 'safe' : 'unsafe')
-    if (safe) {
-      setCompleted(true)
-      onSuccess?.()
+  async function makeDecision(safe) {
+    if (completed || submitting) return
+    setSubmitting(true)
+    setApiError('')
+    setConnectionError(false)
+    setPendingDecision(safe)
+    let serverResult = null
+    try {
+      serverResult = await onAttempt?.('decision', safe ? 'stop_report' : 'share_personal_info')
+    } catch (error) {
+      setApiError(requestErrorMessage(error, 'Could not save your decision. Please try again.'))
+      setConnectionError(error.kind === 'connection')
+      setSubmitting(false)
+      return
     }
+    const accepted = serverResult ? serverResult.correct : safe
+    if (safe && !accepted) {
+      setApiError('Your choice could not be verified. Please try again.')
+      setPendingDecision(null)
+      setSubmitting(false)
+      return
+    }
+    setPendingDecision(null)
+    setDecision(safe ? 'safe' : 'unsafe')
+    if (safe && accepted) {
+      setCompleted(true)
+      onSuccess?.(serverResult ?? { mission_score: 0 })
+    }
+    setSubmitting(false)
   }
 
   return <main className="mission-screen mission5-screen">
@@ -120,11 +146,14 @@ export default function Mission5({ onBack, onSuccess, completedMissionIds = [], 
           <h2 id="mission5-decision-title">What is the safest thing to do?</h2>
           <p>The offer asks for full card details to claim a prize. Choose how to respond.</p>
           <div className="mission5-choices">
-            <button type="button" className={decision === 'safe' ? 'chosen safe' : ''} disabled={completed} onClick={() => makeDecision(true)}>Stop and report the suspicious message</button>
-            <button type="button" className={decision === 'unsafe' ? 'chosen unsafe' : ''} disabled={completed} onClick={() => makeDecision(false)}>Continue and share personal information</button>
+            <button type="button" className={decision === 'safe' ? 'chosen safe' : ''} disabled={completed || submitting} onClick={() => makeDecision(true)}>Stop and report the suspicious message</button>
+            <button type="button" className={decision === 'unsafe' ? 'chosen unsafe' : ''} disabled={completed || submitting} onClick={() => makeDecision(false)}>Continue and share personal information</button>
           </div>
           {decision === 'unsafe' && <aside className="mission-feedback mission5-choice-feedback" role="status"><strong>That would put private information at risk.</strong><span>Real rewards should not need full card details. Stop and report the message instead, and ask a trusted adult for help.</span></aside>}
           {decision === 'safe' && <aside className="mission-feedback mission5-choice-feedback safe-feedback" role="status"><strong>Good choice! You stopped the scam.</strong><span>Legitimate rewards don’t ask for full card information in a surprise message. Report it and check with a trusted adult.</span></aside>}
+          {apiError && <aside className="mission-feedback mission5-choice-feedback" role="alert">{apiError}</aside>}
+          {connectionError && <button className="mission-next mission5-finish" type="button" disabled={submitting} onClick={() => makeDecision(pendingDecision)}>{submitting ? 'Retrying…' : 'Retry Connection'}</button>}
+          {submitting && <p className="mission5-simulation-note" role="status">Saving your decision…</p>}
           {completed && <button className="mission-next mission5-finish" type="button" onClick={onBack}>Continue to Mission Map</button>}
         </div>
       </section>}

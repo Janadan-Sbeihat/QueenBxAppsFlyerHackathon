@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import BackButton from './BackButton.jsx'
 import safiAvatar from './assets/mission-map/safi-mission-map.png'
+import { requestErrorMessage } from './missionProgress.js'
 import { evaluatePassword } from './passwordEvaluation.js'
 import './MissionScreens.css'
 import './Mission2.css'
@@ -54,28 +55,50 @@ function EvidenceCard({ item, choice, inspected, submitted, attempt, onInspect, 
   </article>
 }
 
-function Detective({ onContinue, onPoints, onDecisions, onHint }) {
+function Detective({ onContinue, onPoints, onDecisions, onHint, onAttempt }) {
   const [choices, setChoices] = useState({})
   const [inspected, setInspected] = useState([])
   const [attempt, setAttempt] = useState(0)
   const [submitted, setSubmitted] = useState(false)
+  const [serverCorrect, setServerCorrect] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [apiError, setApiError] = useState('')
+  const [connectionError, setConnectionError] = useState(false)
   const correct = cases.every((item) => choices[item.password] === item.category)
   const correctCount = cases.filter((item) => choices[item.password] === item.category).length
 
-  function submit() {
+  async function submit() {
+    if (submitting) return
     const nextAttempt = attempt + 1
+    setSubmitting(true)
+    setApiError('')
+    setConnectionError(false)
+    let serverResult = null
+    try {
+      serverResult = await onAttempt?.('detective', choices)
+    } catch (error) {
+      setApiError(requestErrorMessage(error, 'Could not save your answer. Please try again.'))
+      setConnectionError(error.kind === 'connection')
+      setSubmitting(false)
+      return
+    }
+    const accepted = serverResult ? serverResult.correct : correct
     setAttempt(nextAttempt)
     setSubmitted(true)
-    if (correct) { onPoints(Math.max(55, 100 - attempt * 15)); onDecisions(cases.length) }
+    setServerCorrect(accepted)
+    if (accepted) { onPoints(serverResult?.stage_score ?? Math.max(55, 100 - attempt * 15)); onDecisions(cases.length) }
     else if (nextAttempt <= 3) onHint()
+    setSubmitting(false)
   }
+  const accepted = submitted ? (serverCorrect ?? correct) : correct
 
   return <section className="mission-screen-content vault-content" aria-labelledby="detective-title">
     <Header stage={0} title="Password Detective">Inspect each piece of fictional evidence. Classify it as weak, risky because of personal clues, or stronger. Never enter a real password.</Header>
     <div className="evidence-grid">{cases.map((item) => <EvidenceCard key={item.password} item={item} choice={choices[item.password]} inspected={inspected.includes(item.password)} submitted={submitted} attempt={attempt} onInspect={() => setInspected((current) => current.includes(item.password) ? current.filter((value) => value !== item.password) : [...current, item.password])} onChoose={(password, category) => !submitted && setChoices((current) => ({ ...current, [password]: category }))} />)}</div>
-    {submitted && !correct && <aside className="mission-feedback vault-feedback" role="status"><strong>{correctCount} of {cases.length} evidence cards classified correctly.</strong><Hint attempt={attempt} first="Look for clues a guessing tool or someone who knows the person might try." second="Names, years, and counting patterns are easy to guess. Longer unrelated words are less predictable." principle="A strong password should be long, unique, and free of personal details or common patterns." /></aside>}
-    {submitted && correct && <aside className="mission-feedback vault-feedback" role="status"><strong>Case solved!</strong><span>Length helps, but passwords should also be unique and hard to connect to someone’s personal life.</span></aside>}
-    <div className="mission-actions">{!submitted ? <button className="mission-next" type="button" disabled={cases.some((item) => !choices[item.password])} onClick={submit}>Submit Evidence</button> : correct ? <button className="mission-next" type="button" onClick={onContinue}>Build a Password</button> : <button className="mission-next" type="button" onClick={() => setSubmitted(false)}>Review and Try Again</button>}</div>
+    {submitted && !accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>{correctCount} of {cases.length} evidence cards classified correctly.</strong><Hint attempt={attempt} first="Look for clues a guessing tool or someone who knows the person might try." second="Names, years, and counting patterns are easy to guess. Longer unrelated words are less predictable." principle="A strong password should be long, unique, and free of personal details or common patterns." /></aside>}
+    {submitted && accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>Case solved!</strong><span>Length helps, but passwords should also be unique and hard to connect to someone’s personal life.</span></aside>}
+    {apiError && <aside className="mission-feedback vault-feedback" role="alert">{apiError}</aside>}
+    <div className="mission-actions">{!submitted ? <button className="mission-next" type="button" disabled={submitting || cases.some((item) => !choices[item.password])} onClick={submit}>{submitting ? 'Checking…' : connectionError ? 'Retry Connection' : 'Submit Evidence'}</button> : accepted ? <button className="mission-next" type="button" onClick={onContinue}>Build a Password</button> : <button className="mission-next" type="button" onClick={() => { setSubmitted(false); setServerCorrect(null) }}>Review and Try Again</button>}</div>
   </section>
 }
 
@@ -83,19 +106,40 @@ function StrengthMeter({ evaluation }) {
   return <div className={`vault-strength ${evaluation.level}`} aria-live="polite"><div><span>Password strength</span><strong>{evaluation.label}</strong></div><div className="vault-strength-track"><i style={{ width: `${evaluation.percent}%` }} /></div></div>
 }
 
-function PasswordArchitect({ onContinue, onPoints, onDecisions, onHint }) {
+function PasswordArchitect({ onContinue, onPoints, onDecisions, onHint, onAttempt }) {
   const [selected, setSelected] = useState([])
   const [attempt, setAttempt] = useState(0)
   const [submitted, setSubmitted] = useState(false)
+  const [serverCorrect, setServerCorrect] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [apiError, setApiError] = useState('')
+  const [connectionError, setConnectionError] = useState(false)
   const evaluation = evaluatePassword(selected, personalInfo)
 
-  function submit() {
+  async function submit() {
+    if (submitting) return
     const nextAttempt = attempt + 1
+    setSubmitting(true)
+    setApiError('')
+    setConnectionError(false)
+    let serverResult = null
+    try {
+      serverResult = await onAttempt?.('build', selected)
+    } catch (error) {
+      setApiError(requestErrorMessage(error, 'Could not save your answer. Please try again.'))
+      setConnectionError(error.kind === 'connection')
+      setSubmitting(false)
+      return
+    }
+    const accepted = serverResult ? serverResult.correct : evaluation.secure
     setAttempt(nextAttempt)
     setSubmitted(true)
-    if (evaluation.secure) { onPoints(Math.max(55, 100 - attempt * 15)); onDecisions(1) }
+    setServerCorrect(accepted)
+    if (accepted) { onPoints(serverResult?.stage_score ?? Math.max(55, 100 - attempt * 15)); onDecisions(1) }
     else if (nextAttempt <= 3) onHint()
+    setSubmitting(false)
   }
+  const accepted = submitted ? (serverCorrect ?? evaluation.secure) : evaluation.secure
 
   return <section className="mission-screen-content vault-content" aria-labelledby="architect-title">
     <Header stage={1} title="Password Architect">Build a unique passphrase for Alex’s fictional art account. Click tiles to add them. Click a tile in your workspace to remove it.</Header>
@@ -110,9 +154,10 @@ function PasswordArchitect({ onContinue, onPoints, onDecisions, onHint }) {
       </div>
       <div className="architect-tile-area"><h2>Word and symbol tiles</h2><p>Choose unrelated words, then add a number and symbol.</p><div className="architect-tiles">{tiles.map((tile, index) => <button type="button" key={`${tile}-${index}`} disabled={submitted} onClick={() => setSelected((current) => [...current, tile])}>{tile}</button>)}</div></div>
     </div>
-    {submitted && !evaluation.secure && <aside className="mission-feedback vault-feedback" role="status"><strong>Adjust your passphrase and try again.</strong><span>{evaluation.feedback}</span><Hint attempt={attempt} first="Try using several unrelated words. Think about length before adding decorations." second="Check length, repeated tiles, and whether the phrase resembles a common password or personal clue." principle="Long, distinct words make many combinations possible. Unique passphrases protect other accounts if one site has a problem." /></aside>}
-    {submitted && evaluation.secure && <aside className="mission-feedback vault-feedback" role="status"><strong>Strong design!</strong><span>{evaluation.feedback}</span></aside>}
-    <div className="mission-actions">{!submitted ? <button className="mission-next" type="button" disabled={!selected.length} onClick={submit}>Check Password</button> : evaluation.secure ? <button className="mission-next" type="button" onClick={onContinue}>Protect the Account</button> : <button className="mission-next" type="button" onClick={() => setSubmitted(false)}>Revise Password</button>}</div>
+    {submitted && !accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>Adjust your passphrase and try again.</strong><span>{evaluation.feedback}</span><Hint attempt={attempt} first="Try using several unrelated words. Think about length before adding decorations." second="Check length, repeated tiles, and whether the phrase resembles a common password or personal clue." principle="Long, distinct words make many combinations possible. Unique passphrases protect other accounts if one site has a problem." /></aside>}
+    {submitted && accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>Strong design!</strong><span>{evaluation.feedback}</span></aside>}
+    {apiError && <aside className="mission-feedback vault-feedback" role="alert">{apiError}</aside>}
+    <div className="mission-actions">{!submitted ? <button className="mission-next" type="button" disabled={submitting || !selected.length} onClick={submit}>{submitting ? 'Checking...' : connectionError ? 'Retry Connection' : 'Check Password'}</button> : accepted ? <button className="mission-next" type="button" onClick={onContinue}>Protect the Account</button> : <button className="mission-next" type="button" onClick={() => { setSubmitted(false); setServerCorrect(null) }}>Revise Password</button>}</div>
   </section>
 }
 
@@ -121,21 +166,44 @@ function AccountAction({ action, selected, submitted, onToggle }) {
   return <button type="button" className={`account-action ${selected ? 'chosen' : ''} ${submitted ? correct ? 'classified' : 'review' : ''}`} aria-pressed={selected} disabled={submitted} onClick={onToggle}><span className="account-action-mark" aria-hidden="true">{selected ? '✓' : '+'}</span><span><strong>{action.title}</strong>{submitted && <small>{action.reason}</small>}</span></button>
 }
 
-function SecureAccount({ onComplete, onPoints, onDecisions, onHint }) {
+function SecureAccount({ onComplete, onPoints, onDecisions, onHint, onAttempt }) {
   const [selected, setSelected] = useState([])
   const [transfer, setTransfer] = useState('')
   const [attempt, setAttempt] = useState(0)
   const [submitted, setSubmitted] = useState(false)
+  const [serverCorrect, setServerCorrect] = useState(null)
+  const [lastServerResult, setLastServerResult] = useState(null)
+  const [submitting, setSubmitting] = useState(false)
+  const [apiError, setApiError] = useState('')
+  const [connectionError, setConnectionError] = useState(false)
   const correctCount = actions.filter((action) => selected.includes(action.id) === action.safe).length
   const correct = correctCount === actions.length && transfer === 'logout'
 
-  function submit() {
+  async function submit() {
+    if (submitting) return
     const nextAttempt = attempt + 1
+    setSubmitting(true)
+    setApiError('')
+    setConnectionError(false)
+    let serverResult = null
+    try {
+      serverResult = await onAttempt?.('secure', { selected, transfer })
+    } catch (error) {
+      setApiError(requestErrorMessage(error, 'Could not save your answer. Please try again.'))
+      setConnectionError(error.kind === 'connection')
+      setSubmitting(false)
+      return
+    }
+    const accepted = serverResult ? serverResult.correct : correct
     setAttempt(nextAttempt)
     setSubmitted(true)
-    if (correct) { onPoints(Math.max(55, 100 - attempt * 15)); onDecisions(actions.length + 1) }
+    setServerCorrect(accepted)
+    setLastServerResult(serverResult)
+    if (accepted) { onPoints(serverResult?.stage_score ?? Math.max(55, 100 - attempt * 15)); onDecisions(actions.length + 1) }
     else if (nextAttempt <= 3) onHint()
+    setSubmitting(false)
   }
+  const accepted = submitted ? (serverCorrect ?? correct) : correct
 
   return <section className="mission-screen-content vault-content" aria-labelledby="secure-title">
     <Header stage={2} title="Protect Alex’s Account">A suspicious sign-in appeared. Select every action that helps Alex regain control. Then solve the shared-computer situation.</Header>
@@ -146,9 +214,10 @@ function SecureAccount({ onComplete, onPoints, onDecisions, onHint }) {
       <div className="account-actions">{actions.map((action) => <AccountAction key={action.id} action={action} selected={selected.includes(action.id)} submitted={submitted} onToggle={() => setSelected((current) => current.includes(action.id) ? current.filter((id) => id !== action.id) : [...current, action.id])} />)}</div>
       <div className="account-transfer"><h2>Another situation</h2><p>Alex signs in on a library computer to finish a drawing. What should happen before leaving?</p><div>{[['logout', 'Sign out and close the account page'], ['leave', 'Leave the page open'], ['friend', 'Ask a friend to keep it signed in']].map(([id, label]) => <button key={id} type="button" disabled={submitted} aria-pressed={transfer === id} className={transfer === id ? 'chosen' : ''} onClick={() => setTransfer(id)}>{label}</button>)}</div></div>
     </div>
-    {submitted && !correct && <aside className="mission-feedback vault-feedback" role="status"><strong>{correctCount} of {actions.length} account actions classified correctly.</strong>{selected.map((id) => actions.find((action) => action.id === id)).filter(Boolean).map((action) => <span key={action.id}>{action.reason}</span>)}<Hint attempt={attempt} first="Choose steps that reduce access, secure sign-in, or help Alex regain control." second="Check the alert, keep passwords private, and close sessions Alex doesn’t recognize." principle="Change a compromised password, add another sign-in check, review sessions and recovery options, and never share the password." />{attempt >= 3 && <span>For the library computer, signing out protects the account from the next person using it.</span>}</aside>}
-    {submitted && correct && <aside className="mission-feedback vault-feedback" role="status"><strong>Account secured!</strong>{actions.map((action) => <span key={action.id}>{action.reason}</span>)}<span>On a shared computer, signing out keeps the next person from opening the account.</span></aside>}
-    <div className="mission-actions">{!submitted ? <button className="mission-next" type="button" disabled={!selected.length || !transfer} onClick={submit}>Check Security Plan</button> : correct ? <button className="mission-next" type="button" onClick={onComplete}>Complete Mission</button> : <button className="mission-next" type="button" onClick={() => setSubmitted(false)}>Review and Try Again</button>}</div>
+    {submitted && !accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>{correctCount} of {actions.length} account actions classified correctly.</strong>{selected.map((id) => actions.find((action) => action.id === id)).filter(Boolean).map((action) => <span key={action.id}>{action.reason}</span>)}<Hint attempt={attempt} first="Choose steps that reduce access, secure sign-in, or help Alex regain control." second="Check the alert, keep passwords private, and close sessions Alex doesn’t recognize." principle="Change a compromised password, add another sign-in check, review sessions and recovery options, and never share the password." />{attempt >= 3 && <span>For the library computer, signing out protects the account from the next person using it.</span>}</aside>}
+    {submitted && accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>Account secured!</strong>{actions.map((action) => <span key={action.id}>{action.reason}</span>)}<span>On a shared computer, signing out keeps the next person from opening the account.</span></aside>}
+    {apiError && <aside className="mission-feedback vault-feedback" role="alert">{apiError}</aside>}
+    <div className="mission-actions">{!submitted ? <button className="mission-next" type="button" disabled={submitting || !selected.length || !transfer} onClick={submit}>{submitting ? 'Checking...' : connectionError ? 'Retry Connection' : 'Check Security Plan'}</button> : accepted ? <button className="mission-next" type="button" onClick={() => onComplete(lastServerResult)}>Complete Mission</button> : <button className="mission-next" type="button" onClick={() => { setSubmitted(false); setServerCorrect(null) }}>Review and Try Again</button>}</div>
   </section>
 }
 
@@ -169,7 +238,7 @@ function SafiMessage({ children }) {
   return <div className="vault-safi"><img src={safiAvatar} alt="" /><p>{children}</p></div>
 }
 
-export default function Mission2({ onBack, onSuccess }) {
+export default function Mission2({ onBack, onSuccess, onAttempt }) {
   const [stage, setStage] = useState(0)
   const [score, setScore] = useState(0)
   const [decisions, setDecisions] = useState(0)
@@ -179,17 +248,19 @@ export default function Mission2({ onBack, onSuccess }) {
   const addHint = () => setHints((current) => current + 1)
   const advance = () => setStage((current) => current + 1)
 
-  function complete() {
-    onSuccess?.()
+  function complete(attemptResult) {
+    const finalScore = attemptResult?.mission_score ?? score
+    setScore(finalScore)
+    onSuccess?.({ mission_score: finalScore })
     advance()
   }
 
   return <main className="mission-screen vault-screen">
     <BackButton onBack={onBack} />
     <div className="vault-stage-transition" key={stage}>
-      {stage === 0 && <Detective onContinue={advance} onPoints={points} onDecisions={addDecisions} onHint={addHint} />}
-      {stage === 1 && <PasswordArchitect onContinue={advance} onPoints={points} onDecisions={addDecisions} onHint={addHint} />}
-      {stage === 2 && <SecureAccount onComplete={complete} onPoints={points} onDecisions={addDecisions} onHint={addHint} />}
+      {stage === 0 && <Detective onContinue={advance} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} />}
+      {stage === 1 && <PasswordArchitect onContinue={advance} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} />}
+      {stage === 2 && <SecureAccount onComplete={complete} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} />}
       {stage === 3 && <Completion score={score} decisions={decisions} hints={hints} onBack={onBack} />}
     </div>
   </main>

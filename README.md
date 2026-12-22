@@ -1,53 +1,138 @@
 # QueenBxAppsFlyerHackathon
 
-**Cyber Escape** is a game that teaches kids to stay safe online.
+**Cyber Escape** is a child-focused online safety game. The frontend introduces Safi, collects a nickname, and lets the player progress through Missions 1, 2, 3, and 5. Mission 4 is shown as locked and is not implemented. Mission 5 is a phishing-awareness simulation and never collects card data.
 
-- `frontend/`: React + Vite
-- `backend/`: FastAPI + Supabase (Python SDK), storing players and mission progress
+## Project layout
 
-## One-time Supabase setup
+- `frontend/`: React and Vite app.
+- `backend/`: FastAPI API and Supabase client.
+- `backend/supabase/schema.sql`: base schema for a new project.
+- `backend/supabase/migrations/`: additive schema updates.
 
-1. Create a project on supabase.com.
-2. In the SQL Editor, run [backend/supabase/schema.sql](backend/supabase/schema.sql).
-3. Add these to the repo-root `.env` (from Project Settings → API Keys):
-   ```
-   SUPABASE_URL=https://xxxxxxxx.supabase.co
-   SUPABASE_SECRET_KEY=sb_secret_...
-   ```
-   The secret key bypasses RLS, so it stays on the server only and never goes into the frontend.
+## Supabase setup
 
-## Running locally
+1. Create a Supabase project.
+2. In its SQL Editor, run `backend/supabase/schema.sql` for a new database.
+3. Run every SQL file in `backend/supabase/migrations/` in order. On a database that already has the original schema, run the migrations only.
+4. Copy `.env.example` to the repository root as `.env`, then set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from the project settings. The secret key is server-only and must never be placed in frontend code.
 
-Run the backend and the frontend in two separate terminals.
+The API stores only nickname, mission stage choices, completion, attempts, scores, and a hash of each random session token. It does not store passwords or card details.
 
-**Backend** (Python 3.10+), first time only:
-```bash
+## Run locally on Windows
+
+In a terminal at the repository root, install backend dependencies once:
+
+```powershell
 cd backend
 python -m venv .venv
-.venv/Scripts/pip install -r requirements.txt   # macOS/Linux: .venv/bin/pip
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m pip install -r requirements-dev.txt
 ```
-Starting it:
-```bash
-cd backend
-.venv/Scripts/python -m uvicorn app.main:app --reload --port 8000
-```
-The API docs are at http://127.0.0.1:8000/docs
 
-**Frontend:**
-```bash
-cd frontend
-npm install
-npm run dev
+Start the backend in one terminal from `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload --port 8000
 ```
-The game runs at http://localhost:5173. Vite forwards requests for `/api` to the backend.
-If the backend isn't running, the game still works and keeps progress in the browser only.
+
+Start the frontend in another terminal from `frontend/`:
+
+```powershell
+npm.cmd install
+npm.cmd run dev
+```
+
+Vite serves the app at `http://localhost:5173/` and proxies `/api` to FastAPI. The backend readiness check is `GET http://127.0.0.1:8000/api/health`; API docs are at `http://127.0.0.1:8000/docs`.
+
+Without a working backend, the frontend still runs with browser-local progress. In that offline mode, progress is not server-verified.
 
 ## API
 
-| Method | Path | Description |
-|---|---|---|
-| `POST` | `/api/players` | Creates a player (`{"nickname": "Luna"}`) |
-| `GET` | `/api/players/{id}/progress` | Returns the completed missions |
-| `POST` | `/api/players/{id}/missions/{mission_id}` | Records an attempt (`{"correct": true}`) |
+### Create an anonymous player session
 
-Secrets (such as the OpenAI key) go in `.env`, which git ignores.
+`POST /api/players`
+
+```json
+{"nickname":"Luna"}
+```
+
+Returns `201` with the player, one-time bearer token, and current score summary:
+
+```json
+{
+  "id": 12,
+  "nickname": "Luna",
+  "created_at": "2026-12-22T08:00:00Z",
+  "session_token": "<opaque-random-token>",
+  "completed_mission_ids": [],
+  "mission_scores": {},
+  "total_score": 0
+}
+```
+
+The frontend stores the token in browser storage and sends it as `Authorization: Bearer <token>`. The database stores only its SHA-256 hash.
+
+### Read progress
+
+`GET /api/players/{player_id}/progress` requires the bearer token for that player. Example response:
+
+```json
+{
+  "completed_mission_ids": [1, 2, 3],
+  "mission_scores": {"1": 85, "2": 270, "3": 0},
+  "total_score": 355
+}
+```
+
+### Submit a mission stage
+
+`POST /api/players/{player_id}/missions/{mission_id}/attempts` requires the bearer token. The server validates the stage answers, counts attempts, calculates scores, and decides whether the mission is complete. The client cannot submit a score or a `correct` claim.
+
+```json
+{"stage":"identity","answers":["name","school","address","routine","photo"]}
+```
+
+Response example:
+
+```json
+{
+  "correct": true,
+  "attempts": 2,
+  "mission_completed": true,
+  "stage_score": 85,
+  "mission_score": 85,
+  "total_score": 85,
+  "completed_mission_ids": [1],
+  "mission_scores": {"1": 85}
+}
+```
+
+Supported stages are Mission 1 `identity`; Mission 2 `detective`, `build`, and `secure`; Mission 3 `inspect` and `decision`; Mission 5 `decision`. Mission 5 stores only the choice (`stop_report` or `share_personal_info`); it never receives simulated form contents.
+
+### Status and errors
+
+- `GET /api/health`: checks configuration and Supabase connectivity.
+- `401`: missing or invalid bearer token.
+- `404`: unknown player or unavailable mission (Mission 4 is not playable).
+- `409`: a previous mission or stage is incomplete.
+- `422`: invalid nickname, stage, or answer shape.
+- `502`: Supabase request failed.
+- `503`: Supabase environment is not configured.
+
+The older `POST /api/players/{id}/missions/{mission_id}` boolean endpoint returns `410 Gone`; it cannot be used to claim completion.
+
+## Tests and build
+
+From `backend/`:
+
+```powershell
+.\.venv\Scripts\python.exe -m pytest
+```
+
+From `frontend/`:
+
+```powershell
+npm.cmd run build
+```
+
+Backend tests use a fake Supabase client and do not need project credentials. Real database connectivity requires the Supabase environment variables and migrations above.
