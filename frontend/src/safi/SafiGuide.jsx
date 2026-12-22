@@ -8,12 +8,14 @@ const animatedSrc = `${import.meta.env.BASE_URL}safi-animated.webp`
 export default function SafiGuide({
   context = {},
   caption = '',
+  availability = '',
   speaking = false,
   playbackBlocked = false,
   onPlay,
   suggestedReply = '',
   onUseReply,
 }) {
+  const spoken = Boolean(caption)
   return (
     <aside
       className={`safi-guide ${speaking ? 'speaking' : 'idle'}`}
@@ -28,14 +30,17 @@ export default function SafiGuide({
         alt="Safi, your robot guide"
       />
       <div className="safi-guide-copy">
-        {caption && (
+        {spoken && (
           <p className="safi-guide-caption" role="status">{caption}</p>
         )}
-        {playbackBlocked && caption && (
+        {!spoken && availability && (
+          <p className="safi-guide-caption" role="status">{availability}</p>
+        )}
+        {playbackBlocked && spoken && (
           <p className="safi-guide-blocked">Automatic playback was blocked. You can play Safi’s reply.</p>
         )}
         <div className="safi-guide-actions">
-          {caption && (
+          {spoken && (
             <button className="safi-guide-play" type="button" onClick={onPlay}>
               Play Safi’s reply
             </button>

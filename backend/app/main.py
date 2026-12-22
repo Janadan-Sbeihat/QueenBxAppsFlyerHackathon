@@ -10,12 +10,13 @@ from fastapi.responses import JSONResponse
 from postgrest.exceptions import APIError
 from supabase import Client
 
-from .db import DatabaseNotConfigured, get_supabase
+from .db import DatabaseNotConfigured, get_supabase, load_env
 from .evaluation import InvalidAttempt, evaluate_attempt
 from .mission4_logic import public_session
 from .models import (
     MISSION_COUNT,
     PLAYABLE_MISSION_IDS,
+    CoachEvent,
     HintEvent,
     HintResponse,
     MissionAttempt,
@@ -28,10 +29,11 @@ from .models import (
     SocialSession,
 )
 from .repository import get_repository as load_repository
-from .safi_hints import generate_hint
+from .safi_hints import generate_coach, generate_hint
 
 logger = logging.getLogger(__name__)
 mission4_logger = logging.getLogger("cyber_escape.mission4")
+load_env()
 app = FastAPI(title="Cyber Escape API", version="2.0.0")
 MissionId = Annotated[int, Path(ge=1, le=MISSION_COUNT)]
 
@@ -61,6 +63,8 @@ async def validation_error(request: Request, error: RequestValidationError):
     # Mission 4 bodies stay structured. Do not echo a rejected payload.
     if "/missions/4" in request.url.path:
         return JSONResponse(status_code=422, content={"detail": "Mission 4 only accepts structured event fields."})
+    if request.url.path.endswith("/safi/hints"):
+        return JSONResponse(status_code=422, content={"detail": "Safi only accepts a known mission, challenge, and event."})
     return await request_validation_exception_handler(request, error)
 
 
@@ -229,6 +233,19 @@ def social_hub_hint(event: HintEvent, repo: Repo, player: dict = Depends(authent
     repo.assert_hint(player["id"], event.session_id, event.round_id)
     hint = generate_hint(event.round_id, event.context_id, event.summary)
     mission4_logger.info("mission4 hint available=%s result=%s", hint["available"], hint["result"])
+    return hint
+
+
+@app.post("/api/players/{player_id}/safi/hints", response_model=HintResponse)
+def safi_coach_hint(event: CoachEvent, player: dict = Depends(authenticated_player)):
+    hint = generate_coach(event.mission_id, event.challenge_id, event.event_id, event.signals)
+    mission4_logger.info(
+        "safi coach mission=%s challenge=%s event=%s available=%s",
+        event.mission_id,
+        event.challenge_id,
+        event.event_id,
+        hint["available"],
+    )
     return hint
 
 

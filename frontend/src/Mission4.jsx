@@ -373,6 +373,7 @@ export default function Mission4({
         <SafiGuide
           context={{ missionId: 4, scene: 'social-hub', roundId: session.roundId }}
           caption={hint?.caption || ''}
+          availability={availability}
           speaking={speech.speaking}
           playbackBlocked={speech.playbackBlocked}
           onPlay={() => hint?.caption && speech.play({ caption: hint.caption })}
@@ -410,7 +411,6 @@ export default function Mission4({
           </div>
 
           {notice && <p className="mission4-notice" role="status">{notice}</p>}
-          {availability && <p className="mission4-availability" role="status">{availability}</p>}
         </section>
 
         {session.roundId === 'done' ? (

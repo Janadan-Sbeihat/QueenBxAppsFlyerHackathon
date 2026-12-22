@@ -225,6 +225,13 @@ class Mission4Tests(unittest.TestCase):
         self.assertNotIn("555", encoded)
         self.assertNotIn("draft", encoded.lower())
 
+    def test_non_latin1_openai_key_is_treated_as_unconfigured(self):
+        with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key\u062d"}):
+            hint = generate_hint("phone", "riley_asked_phone", "INTENT_TO_SHARE TOPIC_[PHONE]")
+        self.assertFalse(hint["available"])
+        self.assertEqual(hint["caption"], "")
+        self.assertIn("isn't available", hint["message"])
+
     def test_provider_timeout_does_not_substitute_a_coaching_line(self):
         with patch.dict(os.environ, {"OPENAI_API_KEY": "test-key"}):
             with patch("app.safi_hints.urllib.request.urlopen", side_effect=TimeoutError):

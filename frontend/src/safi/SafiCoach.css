@@ -1,0 +1,23 @@
+.safi-coach {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  width: min(100%, 280px);
+  margin: 12px auto 0;
+}
+
+.safi-coach-hint {
+  min-height: 42px;
+  padding: 8px 16px;
+  border: 2px solid #9adfff;
+  border-radius: 999px;
+  background: linear-gradient(#1a4ea8, #12347a);
+  color: #f3fbff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.safi-coach-hint:disabled {
+  opacity: 0.7;
+  cursor: wait;
+}

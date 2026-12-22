@@ -35,6 +35,7 @@ export function loadCompletedMissionIds() {
 }
 
 export function saveCompletedMissionIds(ids) {
+  if (!Array.isArray(ids)) return
   try {
     localStorage.setItem(storageKey, JSON.stringify(ids))
   } catch {
@@ -55,6 +56,7 @@ export function loadMissionScores() {
 }
 
 export function saveMissionScores(scores) {
+  if (!scores || typeof scores !== 'object' || Array.isArray(scores)) return
   try {
     localStorage.setItem(scoreStorageKey, JSON.stringify(scores))
   } catch {
@@ -131,14 +133,39 @@ function loadSavedPlayer() {
   }
 }
 
+function invalidSessionError(message) {
+  const error = new Error(message)
+  error.status = 502
+  return error
+}
+
+function requireProgress(progress) {
+  if (!Array.isArray(progress?.completed_mission_ids)
+    || !progress.mission_scores
+    || typeof progress.mission_scores !== 'object'
+    || Array.isArray(progress.mission_scores)
+    || !Number.isInteger(progress.total_score)) {
+    throw invalidSessionError('The game server did not return saved mission progress.')
+  }
+  return progress
+}
+
+function requirePlayerSession(player) {
+  if (!Number.isInteger(player?.id) || typeof player.nickname !== 'string' || typeof player.session_token !== 'string' || !player.session_token) {
+    throw invalidSessionError('The game server did not start a valid player session.')
+  }
+  return requireProgress(player)
+}
+
 function fromProgress(id, nickname, sessionToken, progress) {
+  const saved = requireProgress(progress)
   return {
     id,
     nickname,
     sessionToken,
-    completedMissionIds: progress.completed_mission_ids,
-    missionScores: progress.mission_scores,
-    totalScore: progress.total_score,
+    completedMissionIds: saved.completed_mission_ids,
+    missionScores: saved.mission_scores,
+    totalScore: saved.total_score,
   }
 }
 
@@ -157,7 +184,7 @@ export async function startPlayer(nickname, { replaceInvalidSession = false } = 
     }
   }
 
-  const player = await request('/players', { method: 'POST', body: { nickname } })
+  const player = requirePlayerSession(await request('/players', { method: 'POST', body: { nickname } }))
   try {
     localStorage.setItem(playerKey, JSON.stringify({
       id: player.id,
@@ -175,11 +202,11 @@ export function submitMissionAttempt(playerId, sessionToken, missionId, stage, a
     method: 'POST',
     sessionToken,
     body: { stage, answers },
-  })
+  }).then(requireProgress)
 }
 
 export function loadPlayerProgress(playerId, sessionToken) {
-  return request(`/players/${playerId}/progress`, { sessionToken })
+  return request(`/players/${playerId}/progress`, { sessionToken }).then(requireProgress)
 }
 
 export function startSocialHubSession(playerId, sessionToken) {
@@ -188,6 +215,16 @@ export function startSocialHubSession(playerId, sessionToken) {
 
 export function requestSocialHubHint(playerId, sessionToken, event, timeoutMs, signal) {
   return request(`/players/${playerId}/missions/4/hints`, {
+    method: 'POST',
+    sessionToken,
+    body: event,
+    timeoutMs,
+    signal,
+  })
+}
+
+export function requestSafiCoach(playerId, sessionToken, event, timeoutMs, signal) {
+  return request(`/players/${playerId}/safi/hints`, {
     method: 'POST',
     sessionToken,
     body: event,

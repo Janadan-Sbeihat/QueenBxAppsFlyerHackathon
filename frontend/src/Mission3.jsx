@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import BackButton from './BackButton.jsx'
-import safi from './assets/mission-map/safi-mission-map.png'
 import envelope from './assets/mission-map/phishing.svg'
 import { requestErrorMessage } from './missionProgress.js'
+import SafiCoach from './safi/SafiCoach.jsx'
+import { useSafiCoach } from './safi/useSafiCoach.js'
 import './Mission3.css'
 
 const clues = [
@@ -19,16 +20,6 @@ const nextChoices = [
   { id: 'open', label: 'Open the link and sign in' },
   { id: 'share', label: 'Send the link to a friend' },
   { id: 'profile', label: 'Open My Profile from the game menu' },
-]
-
-const inspectHints = [
-  'Open the preview, then compare the link destination with the game website.',
-  'Read the message again. Would the real game ask you to sign in from a surprise note?',
-]
-
-const actionHints = [
-  'A surprise link is a risky way to check a reward. Use a path you already know inside the game.',
-  'Think about where you would normally look for a profile badge.',
 ]
 
 function sameSet(selected, expected) {
@@ -129,6 +120,8 @@ export default function Mission3({
   onAttempt,
   nickname = '',
   completedMissionIds = [],
+  playerId = null,
+  sessionToken = null,
 }) {
   const playerName = nickname.trim() || 'player'
   const completedCount = completedMissionIds.length
@@ -138,27 +131,30 @@ export default function Mission3({
   const [step, setStep] = useState(1)
   const [choice, setChoice] = useState('')
   const [actionChecked, setActionChecked] = useState(false)
-  const [hintIndex, setHintIndex] = useState(0)
-  const [hint, setHint] = useState('')
   const [complete, setComplete] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [apiError, setApiError] = useState('')
   const [connectionError, setConnectionError] = useState(false)
+  const challengeId = step === 1 ? 'inspect' : 'decision'
+  const safi = useSafiCoach({ playerId, sessionToken, missionId: 3, challengeId })
 
   const inspectResult = inspectFeedback(selected)
   const nextResult = actionFeedback(choice)
 
   function toggleClue(id) {
     if (inspectChecked || step !== 1) return
+    safi.clear()
     setSelected((current) => (
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id]
     ))
   }
 
   function showHint() {
-    const hints = step === 1 ? inspectHints : actionHints
-    setHint(hints[hintIndex % hints.length])
-    setHintIndex((current) => current + 1)
+    if (step === 1 && !previewOpen) {
+      safi.ask('preview_needed')
+      return
+    }
+    safi.ask('hint_requested')
   }
 
   async function checkInspect() {
@@ -178,12 +174,13 @@ export default function Mission3({
     const accepted = serverResult ? serverResult.correct : result.ok
     setInspectChecked(true)
     if (accepted) {
+      safi.clear()
       setStep(2)
-      setHint('')
       setSubmitting(false)
       return
     }
     onResult(false)
+    safi.ask('incorrect_inspect')
     setSubmitting(false)
   }
 
@@ -208,7 +205,12 @@ export default function Mission3({
     const accepted = serverResult ? serverResult.correct : result.ok
     setActionChecked(true)
     onResult(accepted, serverResult)
-    if (accepted) setComplete(true)
+    if (accepted) {
+      safi.clear()
+      setComplete(true)
+    } else {
+      safi.ask('incorrect_decision')
+    }
     setSubmitting(false)
   }
 
@@ -271,11 +273,15 @@ export default function Mission3({
 
       <div className="mission3-layout">
         <aside className="mission3-safi">
-          <img src={safi} alt="Safi, your robot guide" width="160" height="204" />
-          <button className="mission3-hint-button" type="button" onClick={showHint}>
-            Safi Hint
-          </button>
-          {hint && <p className="mission3-hint" role="status">{hint}</p>}
+          <SafiCoach
+            playerId={playerId}
+            sessionToken={sessionToken}
+            missionId={3}
+            challengeId={challengeId}
+            scene="scam-zone"
+            coach={safi}
+            onAsk={showHint}
+          />
         </aside>
 
         <article className="mission3-message" aria-labelledby="mission3-message-title">
@@ -362,6 +368,7 @@ export default function Mission3({
                     className={`mission3-choice ${choice === item.id ? 'chosen' : ''} ${actionChecked && item.id === 'profile' ? 'right' : ''} ${actionChecked && choice === item.id && item.id !== 'profile' ? 'wrong' : ''}`}
                     onClick={() => {
                       if (!complete) {
+                        safi.clear()
                         setChoice(item.id)
                         setActionChecked(false)
                       }

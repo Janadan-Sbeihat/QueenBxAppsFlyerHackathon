@@ -2,6 +2,8 @@ import { useEffect, useRef, useState } from 'react'
 import BackButton from './BackButton.jsx'
 import safiAvatar from './assets/mission-map/safi-mission-map.png'
 import { requestErrorMessage } from './missionProgress.js'
+import SafiCoach from './safi/SafiCoach.jsx'
+import { useSafiCoach } from './safi/useSafiCoach.js'
 import './MissionScreens.css'
 import './Mission1.css'
 
@@ -46,7 +48,7 @@ function CompletionDialog({ dialogRef, score, onContinue }) {
   </dialog>
 }
 
-export default function Mission1({ onBack, onSuccess, onAttempt }) {
+export default function Mission1({ onBack, onSuccess, onAttempt, playerId = null, sessionToken = null }) {
   const [selected, setSelected] = useState([])
   const [attempt, setAttempt] = useState(0)
   const [checked, setChecked] = useState(false)
@@ -56,6 +58,7 @@ export default function Mission1({ onBack, onSuccess, onAttempt }) {
   const [apiError, setApiError] = useState('')
   const [connectionError, setConnectionError] = useState(false)
   const dialogRef = useRef(null)
+  const safi = useSafiCoach({ playerId, sessionToken, missionId: 1, challengeId: 'identity' })
   const correctCount = details.filter((detail) => selected.includes(detail.id) === detail.unsafe).length
   const missed = details.filter((detail) => detail.unsafe && !selected.includes(detail.id))
   const overselected = details.filter((detail) => !detail.unsafe && selected.includes(detail.id))
@@ -67,6 +70,7 @@ export default function Mission1({ onBack, onSuccess, onAttempt }) {
 
   function toggle(id) {
     if (checked) return
+    safi.clear()
     setSelected((current) => current.includes(id) ? current.filter((item) => item !== id) : [...current, id])
   }
 
@@ -93,6 +97,7 @@ export default function Mission1({ onBack, onSuccess, onAttempt }) {
       onSuccess?.({ mission_score: awardedScore })
     } else if (!allCorrect) {
       setAttempt((current) => current + 1)
+      safi.ask('incorrect_choice')
     }
     setSubmitting(false)
   }
@@ -126,10 +131,18 @@ export default function Mission1({ onBack, onSuccess, onAttempt }) {
         </p>
       </article>
       <p className="mission-challenge-prompt">Select every detail that could help a stranger learn Alex’s identity, location, or routine. A general hobby or favorite snack may be okay to share.</p>
+      <SafiCoach
+        playerId={playerId}
+        sessionToken={sessionToken}
+        missionId={1}
+        challengeId="identity"
+        scene="identity-station"
+        coach={safi}
+      />
       <div className="mission-actions">
         {!checked
           ? <button className="mission-next" type="button" disabled={!selected.length || submitting} onClick={checkChoices}>{submitting ? 'Checking…' : connectionError ? 'Retry Connection' : 'Check My Answers'}</button>
-          : <button className="mission-next" type="button" onClick={() => setChecked(false)}>Try Again</button>}
+          : <button className="mission-next" type="button" onClick={() => { safi.clear(); setChecked(false) }}>Try Again</button>}
       </div>
       {apiError && <aside className="mission-feedback" role="alert">{apiError}</aside>}
       {checked && !completed && <aside className="mission-feedback" role="status">

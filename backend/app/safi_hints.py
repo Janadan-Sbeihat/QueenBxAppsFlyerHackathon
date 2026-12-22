@@ -12,9 +12,54 @@ import ssl
 import urllib.error
 import urllib.request
 
+from .safi_scenarios import COACH_UNAVAILABLE, scenario_for, signals_are_safe
+
 logger = logging.getLogger("cyber_escape.safi")
 
 UNAVAILABLE_MESSAGE = "Safi's hint isn't available right now. You can still send a safe reply."
+
+HINT_SCHEMA = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "safi_hint",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "result": {"type": "string", "enum": ["safe", "risky", "uncertain"]},
+                "caption": {"type": "string"},
+                "suggested_reply": {"type": "string"},
+            },
+            "required": ["result", "caption", "suggested_reply"],
+        },
+    },
+}
+
+COACH_SCHEMA = {
+    "type": "json_schema",
+    "json_schema": {
+        "name": "safi_coach",
+        "strict": True,
+        "schema": {
+            "type": "object",
+            "additionalProperties": False,
+            "properties": {
+                "caption": {"type": "string"},
+            },
+            "required": ["caption"],
+        },
+    },
+}
+
+COACH_SYSTEM = (
+    "You are Safi, a kind robot guide in a children's game about staying safe online. "
+    "Write one short, simple English sentence for ages 8 to 12. "
+    "You receive a fictional scenario and optional game signals. You never receive the player's words, passwords, or private details. "
+    "Never ask for personal information. Never invent a phone number, school name, password, or card detail. "
+    "Guide the player without giving away the exact answer. "
+    "Respond with JSON only, using the key caption."
+)
 
 SYSTEM = (
     "You are Safi, a kind robot guide in a children's game about staying safe online. "
@@ -215,14 +260,14 @@ def _caption_matches_topic(summary: str, caption: str) -> bool:
     return True
 
 
-def _ask_model(api_key: str, prompt: str, timeout: float) -> dict:
+def _ask_model(api_key: str, prompt: str, timeout: float, schema: dict | None = None, system: str | None = None) -> dict:
     payload = {
         "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"),
         "temperature": 0.2,
-        "max_tokens": 80,
-        "response_format": {"type": "json_object"},
+        "max_completion_tokens": 120,
+        "response_format": schema or HINT_SCHEMA,
         "messages": [
-            {"role": "system", "content": SYSTEM},
+            {"role": "system", "content": system or SYSTEM},
             {"role": "user", "content": prompt},
         ],
     }
@@ -244,8 +289,19 @@ def _ask_model(api_key: str, prompt: str, timeout: float) -> dict:
     return parsed
 
 
-def _from_provider(round_id: str, context_id: str, summary: str) -> dict:
+def _api_key() -> str:
     api_key = os.getenv("OPENAI_API_KEY", "").strip()
+    if not api_key:
+        return ""
+    try:
+        api_key.encode("latin-1")
+    except UnicodeEncodeError:
+        return ""
+    return api_key
+
+
+def _from_provider(round_id: str, context_id: str, summary: str) -> dict:
+    api_key = _api_key()
     if not api_key or not _summary_is_safe(summary) or context_id not in CONTEXTS:
         logger.info("mission4 hint unavailable reason=unconfigured")
         return unavailable()
@@ -330,3 +386,74 @@ def _from_provider(round_id: str, context_id: str, summary: str) -> dict:
 
 def generate_hint(round_id: str, context_id: str, summary: str) -> dict:
     return _from_provider(round_id, context_id, summary)
+
+
+def coach_unavailable() -> dict:
+    return {
+        "available": False,
+        "result": None,
+        "caption": "",
+        "suggested_reply": "",
+        "message": COACH_UNAVAILABLE,
+    }
+
+
+def _coach_caption(parsed: object) -> str:
+    if not isinstance(parsed, dict):
+        return ""
+    caption = parsed.get("caption")
+    if not isinstance(caption, str):
+        return ""
+    caption = caption.strip()
+    sentences = _sentences(caption)
+    if len(sentences) > 1:
+        caption = sentences[0]
+    if not caption or len(caption) > 180 or _too_many_digits(caption):
+        return ""
+    return caption
+
+
+def generate_coach(mission_id: int, challenge_id: str, event_id: str, signals: list[str] | None = None) -> dict:
+    signals = list(signals or [])
+    scenario = scenario_for(mission_id, challenge_id, event_id)
+    api_key = _api_key()
+    if not api_key or not scenario or not signals_are_safe(mission_id, challenge_id, signals):
+        logger.info("safi coach unavailable reason=unconfigured")
+        return coach_unavailable()
+    timeout = float(os.getenv("SAFI_HINT_TIMEOUT_SECONDS", "8"))
+    prompt = scenario
+    if signals:
+        prompt += " Game signals: " + " ".join(signals) + "."
+    prompt += " Reply with one short coaching sentence in caption. Do not give the exact answer."
+    try:
+        parsed = _ask_model(api_key, prompt, timeout, schema=COACH_SCHEMA, system=COACH_SYSTEM)
+        caption = _coach_caption(parsed)
+    except TimeoutError:
+        logger.info("safi coach unavailable reason=timeout")
+        return coach_unavailable()
+    except urllib.error.HTTPError as error:
+        logger.info("safi coach unavailable reason=http status=%s", error.code)
+        return coach_unavailable()
+    except urllib.error.URLError as error:
+        detail = str(error.reason)
+        if isinstance(error.reason, TimeoutError):
+            reason = "timeout"
+        elif "CERTIFICATE_VERIFY_FAILED" in detail:
+            reason = "tls"
+        else:
+            reason = "unavailable"
+        logger.info("safi coach unavailable reason=%s", reason)
+        return coach_unavailable()
+    except (KeyError, TypeError, json.JSONDecodeError, ValueError):
+        logger.info("safi coach unavailable reason=invalid")
+        return coach_unavailable()
+    if not caption:
+        logger.info("safi coach unavailable reason=invalid")
+        return coach_unavailable()
+    return {
+        "available": True,
+        "result": "coach",
+        "caption": caption,
+        "suggested_reply": "",
+        "message": "",
+    }

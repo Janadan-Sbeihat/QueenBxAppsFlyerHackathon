@@ -138,6 +138,7 @@ export default function App() {
   function returnToMissionMap() {
     mission2FirstClear.current = false
     setActiveMission(0)
+    refreshSavedProgress()
   }
 
   function badgeNoticePlayerKey() {
@@ -153,19 +154,25 @@ export default function App() {
     }
     mission2FirstClear.current = false
     setActiveMission(0)
+    refreshSavedProgress()
   }
 
   function applyProgress(ids, scores, nextTotal) {
-    setCompletedMissionIds(ids)
-    setMissionScores(scores)
-    setTotalScore(nextTotal)
-    saveCompletedMissionIds(ids)
-    saveMissionScores(scores)
+    const nextIds = Array.isArray(ids) ? ids : []
+    const nextScores = scores && typeof scores === 'object' && !Array.isArray(scores) ? scores : {}
+    const total = Number.isInteger(nextTotal)
+      ? nextTotal
+      : Object.values(nextScores).reduce((sum, score) => sum + score, 0)
+    setCompletedMissionIds(nextIds)
+    setMissionScores(nextScores)
+    setTotalScore(total)
+    saveCompletedMissionIds(nextIds)
+    saveMissionScores(nextScores)
   }
 
   function refreshSavedProgress() {
-    if (!playerId || !sessionToken) return
-    loadPlayerProgress(playerId, sessionToken).then((progress) => {
+    if (!playerId || !sessionToken) return Promise.resolve()
+    return loadPlayerProgress(playerId, sessionToken).then((progress) => {
       applyProgress(progress.completed_mission_ids, progress.mission_scores, progress.total_score)
     }).catch((error) => {
       console.warn('Could not refresh saved progress.', error)
@@ -202,7 +209,12 @@ export default function App() {
   }
 
   async function submitAttempt(stage, answers) {
-    if (!playerId || !sessionToken) return null
+    if (!playerId) return null
+    if (!sessionToken) {
+      const error = new Error('The player session could not be verified. Return to the start screen to restore or replace it.')
+      error.status = 401
+      throw error
+    }
     const result = await postMissionAttempt(playerId, sessionToken, activeMission, stage, answers)
     applyProgress(result.completed_mission_ids, result.mission_scores, result.total_score)
     if (result.mission_completed && activeMission === 2) mission2FirstClear.current = true

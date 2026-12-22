@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import BackButton from './BackButton.jsx'
-import safiAvatar from './assets/mission-map/safi-mission-map.png'
 import { requestErrorMessage } from './missionProgress.js'
+import SafiCoach from './safi/SafiCoach.jsx'
+import { useSafiCoach } from './safi/useSafiCoach.js'
 import './MissionScreens.css'
 import './Mission5.css'
 
@@ -31,15 +32,14 @@ function StarIcon() {
   </svg>
 }
 
-function MissionModal({ dialogRef, points, warning, hint, onShowHint, onContinue }) {
+function MissionModal({ dialogRef, points, warning, coach, onContinue }) {
   return <dialog ref={dialogRef} className="welcome-info-dialog mission5-modal" aria-labelledby={warning ? 'mission5-warning-title' : 'mission5-progress-title'} onCancel={(event) => event.preventDefault()}>
     {warning ? <>
       <h2 id="mission5-warning-title">What should you do?</h2>
       <p className="mission5-warning-copy">Be careful! Legitimate rewards never ask for your full credit card details.</p>
-      {hint && <p className="mission5-safi-hint"><img src={safiAvatar} alt="" />Safi: Stop before sharing. Check the offer with a trusted adult and report the suspicious message.</p>}
+      {coach}
       <div className="mission5-modal-actions">
-        {!hint && <button className="mission5-hint-button" type="button" onClick={onShowHint}>Safi Hint</button>}
-        <button className="game-button" type="button" onClick={onContinue}>{hint ? 'I Understand' : 'Continue'}</button>
+        <button className="game-button" type="button" onClick={onContinue}>Continue</button>
       </div>
     </> : <>
       <StarIcon />
@@ -63,10 +63,11 @@ function FakeRewardForm({ onFieldFocus }) {
   </form>
 }
 
-export default function Mission5({ onBack, onSuccess, onAttempt, completedMissionIds = [], totalScore = 0, testMode = false }) {
+export default function Mission5({ onBack, onSuccess, onAttempt, completedMissionIds = [], totalScore = 0, testMode = false, playerId = null, sessionToken = null }) {
   const [step, setStep] = useState(0)
-  const [hint, setHint] = useState(false)
   const [decision, setDecision] = useState('')
+  const challengeId = step === 3 ? 'decision' : 'reward'
+  const safi = useSafiCoach({ playerId, sessionToken, missionId: 5, challengeId })
   const [pendingDecision, setPendingDecision] = useState(null)
   const [completed, setCompleted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -90,8 +91,8 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
 
   function showWarning() {
     if (step === 1) {
-      setHint(false)
       setStep(2)
+      safi.ask('form_focused')
     }
   }
 
@@ -120,8 +121,11 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
     setPendingDecision(null)
     setDecision(safe ? 'safe' : 'unsafe')
     if (safe && accepted) {
+      safi.clear()
       setCompleted(true)
       onSuccess?.(serverResult ?? { mission_score: 0 })
+    } else if (!safe) {
+      safi.ask('unsafe_choice')
     }
     setSubmitting(false)
   }
@@ -149,6 +153,7 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
             <button type="button" className={decision === 'safe' ? 'chosen safe' : ''} disabled={completed || submitting} onClick={() => makeDecision(true)}>Stop and report the suspicious message</button>
             <button type="button" className={decision === 'unsafe' ? 'chosen unsafe' : ''} disabled={completed || submitting} onClick={() => makeDecision(false)}>Continue and share personal information</button>
           </div>
+          <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={5} challengeId="decision" scene="reward-trap" coach={safi} />
           {decision === 'unsafe' && <aside className="mission-feedback mission5-choice-feedback" role="status"><strong>That would put private information at risk.</strong><span>Real rewards should not need full card details. Stop and report the message instead, and ask a trusted adult for help.</span></aside>}
           {decision === 'safe' && <aside className="mission-feedback mission5-choice-feedback safe-feedback" role="status"><strong>Good choice! You stopped the scam.</strong><span>Legitimate rewards don’t ask for full card information in a surprise message. Report it and check with a trusted adult.</span></aside>}
           {apiError && <aside className="mission-feedback mission5-choice-feedback" role="alert">{apiError}</aside>}
@@ -158,6 +163,6 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
         </div>
       </section>}
     </div>
-    <MissionModal dialogRef={dialogRef} points={points} warning={step === 2} hint={hint} onShowHint={() => setHint(true)} onContinue={continueFromDialog} />
+    <MissionModal dialogRef={dialogRef} points={points} warning={step === 2} onContinue={continueFromDialog} coach={step === 2 ? <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={5} challengeId="reward" scene="reward-trap" coach={safi} /> : null} />
   </main>
 }

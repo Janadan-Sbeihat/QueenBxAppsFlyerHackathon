@@ -123,6 +123,10 @@ These routes require the same bearer token:
 
 Mission 4 hint requests carry a session id, round id, fictional context id, and an allowlisted summary such as `REFUSAL` or `TOPIC_[PHONE]`. Resolve requests carry a session id and `safe_reply`. Neither includes the player's draft. Completing both rounds records Mission 4 in progress.
 
+### Ask Safi in Missions 1, 2, 3, and 5
+
+`POST /api/players/{id}/safi/hints` requires the bearer token. It accepts a mission id, challenge id, event id, and, for the password builder only, allowlisted game signals. The server looks up the fictional scenario from those IDs. The request does not include drafts, passwords, or card details, and it does not change scores or unlocks.
+
 ### Status and errors
 
 - `GET /api/health`: checks configuration and Supabase connectivity.
@@ -148,7 +152,7 @@ From `frontend/`:
 
 ```powershell
 npm.cmd run build
-node --test src/socialHubRules.test.mjs
+node --test src/socialHubRules.test.mjs src/safi/coachEvent.test.mjs
 ```
 
 Backend tests use a fake Supabase client and do not need project credentials. Real database connectivity requires the Supabase environment variables and migrations above.

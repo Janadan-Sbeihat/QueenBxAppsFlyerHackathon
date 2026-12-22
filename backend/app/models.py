@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from typing import Any, Literal
 
@@ -115,10 +116,44 @@ class HintEvent(BaseModel):
 
 class HintResponse(BaseModel):
     available: bool
-    result: Literal["safe", "risky", "uncertain"] | None = None
+    result: Literal["safe", "risky", "uncertain", "coach"] | None = None
     caption: str = ""
     suggested_reply: str = ""
     message: str = ""
+
+
+_COACH_SIGNAL = (
+    r"(?:EMPTY|LENGTH_SHORT|LENGTH_OK|REPEATED|UNIQUE|PERSONAL|NO_PERSONAL|"
+    r"COMMON|UNCOMMON|VARIED|NOT_VARIED)"
+)
+
+
+class CoachEvent(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mission_id: Literal[1, 2, 3, 5]
+    challenge_id: str = Field(min_length=1, max_length=32, strict=True)
+    event_id: str = Field(min_length=1, max_length=32, strict=True)
+    signals: list[str] = Field(default_factory=list, max_length=12)
+
+    @field_validator("signals")
+    @classmethod
+    def allowlisted_signals(cls, value: list[str]) -> list[str]:
+        if len(value) != len(set(value)):
+            raise ValueError("Coach signals must be unique.")
+        for signal in value:
+            if not isinstance(signal, str) or not re.fullmatch(_COACH_SIGNAL, signal):
+                raise ValueError("Coach signals must be allowlisted.")
+        return value
+
+    @model_validator(mode="after")
+    def known_scenario(self):
+        from .safi_scenarios import scenario_for, signals_are_safe
+
+        if scenario_for(self.mission_id, self.challenge_id, self.event_id) is None:
+            raise ValueError("Safi only accepts a known mission, challenge, and event.")
+        if not signals_are_safe(self.mission_id, self.challenge_id, self.signals):
+            raise ValueError("Safi only accepts allowlisted signals for this challenge.")
+        return self
 
 
 class ResolveRound(BaseModel):

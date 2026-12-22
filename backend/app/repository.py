@@ -3,13 +3,17 @@
 The default store is Supabase. Set CYBER_ESCAPE_STORE=memory to run without it.
 """
 
+import logging
 import os
 from datetime import datetime, timezone
 
 from fastapi import HTTPException
+from postgrest.exceptions import APIError
 
 from .db import DatabaseNotConfigured, get_supabase
 from .mission4_logic import apply_resolve, hint_status
+
+logger = logging.getLogger(__name__)
 
 
 def _now():
@@ -140,6 +144,29 @@ class MemoryRepository:
         return updated
 
 
+_fallback_sessions = {}
+_fallback_next_id = 1
+_sessions_table_missing = False
+
+
+def _missing_sessions_table(error: Exception) -> bool:
+    code = getattr(error, "code", None)
+    message = str(getattr(error, "message", error))
+    return code == "PGRST205" or "mission_sessions" in message
+
+
+def _blank_fallback_session(player_id: int, session_id: int) -> dict:
+    return {
+        "id": session_id,
+        "player_id": player_id,
+        "mission_id": 4,
+        "current_round": "phone",
+        "phone_resolved": False,
+        "school_resolved": False,
+        "completed": False,
+    }
+
+
 class SupabaseRepository:
     def __init__(self, client=None):
         self._client = client
@@ -195,16 +222,33 @@ class SupabaseRepository:
         ).execute().data
         return result[0] if isinstance(result, list) else result
 
+    def _use_fallback_sessions(self, error: Exception) -> bool:
+        global _sessions_table_missing
+        if not _missing_sessions_table(error):
+            return False
+        if not _sessions_table_missing:
+            logger.warning("mission_sessions is unavailable; using in-process Mission 4 sessions")
+        _sessions_table_missing = True
+        return True
+
     def get_session(self, player_id: int) -> dict | None:
-        rows = (
-            self.client().table("mission_sessions")
-            .select("*")
-            .eq("player_id", player_id)
-            .eq("mission_id", 4)
-            .limit(1)
-            .execute()
-            .data
-        )
+        if _sessions_table_missing:
+            session = _fallback_sessions.get(player_id)
+            return dict(session) if session else None
+        try:
+            rows = (
+                self.client().table("mission_sessions")
+                .select("*")
+                .eq("player_id", player_id)
+                .eq("mission_id", 4)
+                .limit(1)
+                .execute()
+                .data
+            )
+        except APIError as error:
+            if self._use_fallback_sessions(error):
+                return self.get_session(player_id)
+            raise
         return rows[0] if rows else None
 
     def start_session(self, player_id: int) -> dict:
@@ -221,22 +265,44 @@ class SupabaseRepository:
             })
         if existing:
             return existing
-        inserted = (
-            self.client().table("mission_sessions")
-            .insert({
-                "player_id": player_id,
-                "mission_id": 4,
-                "current_round": "phone",
-                "phone_resolved": False,
-                "school_resolved": False,
-                "completed": False,
-            })
-            .execute()
-            .data
-        )
+        if _sessions_table_missing:
+            return self._insert_fallback_session(player_id)
+        try:
+            inserted = (
+                self.client().table("mission_sessions")
+                .insert({
+                    "player_id": player_id,
+                    "mission_id": 4,
+                    "current_round": "phone",
+                    "phone_resolved": False,
+                    "school_resolved": False,
+                    "completed": False,
+                })
+                .execute()
+                .data
+            )
+        except APIError as error:
+            if self._use_fallback_sessions(error):
+                return self._insert_fallback_session(player_id)
+            raise
         return inserted[0]
 
+    def _insert_fallback_session(self, player_id: int) -> dict:
+        global _fallback_next_id
+        session = _blank_fallback_session(player_id, _fallback_next_id)
+        _fallback_next_id += 1
+        _fallback_sessions[player_id] = session
+        return dict(session)
+
     def _update_session(self, session_id: int, player_id: int, fields: dict, expected_round: str | None = None) -> dict | None:
+        if _sessions_table_missing:
+            current = _fallback_sessions.get(player_id)
+            if not current or current["id"] != session_id:
+                return None
+            if expected_round and current["current_round"] != expected_round:
+                return None
+            current.update(fields)
+            return dict(current)
         fields = {**fields, "updated_at": _now().isoformat()}
         query = (
             self.client().table("mission_sessions")

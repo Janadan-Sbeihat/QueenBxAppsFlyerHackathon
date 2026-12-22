@@ -512,7 +512,7 @@
     padding: 0;
   }
 
-  .mission3-safi img {
+  .mission3-safi > img {
     display: none;
   }
 
