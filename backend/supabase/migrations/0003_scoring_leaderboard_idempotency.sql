@@ -21,13 +21,29 @@ create table if not exists public.mission_attempt_requests (
 
 -- Reset existing game data so all players begin with the new scoring rules.
 -- Explicit table list and no CASCADE keep the deletion scope reviewable.
-truncate table
-  public.mission_attempt_requests,
-  public.player_sessions,
-  public.mission_stage_results,
-  public.mission_results,
-  public.players
-restart identity;
+-- mission_sessions is included when schema.sql already created it.
+do $$
+begin
+  if to_regclass('public.mission_sessions') is not null then
+    truncate table
+      public.mission_sessions,
+      public.mission_attempt_requests,
+      public.player_sessions,
+      public.mission_stage_results,
+      public.mission_results,
+      public.players
+    restart identity;
+  else
+    truncate table
+      public.mission_attempt_requests,
+      public.player_sessions,
+      public.mission_stage_results,
+      public.mission_results,
+      public.players
+    restart identity;
+  end if;
+end;
+$$;
 
 alter table public.mission_attempt_requests enable row level security;
 grant select, insert, update, delete on public.mission_attempt_requests to service_role;

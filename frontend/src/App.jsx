@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import BackButton from './BackButton.jsx'
 import './App.css'
 import SafiAvatar from './SafiAvatar.jsx'
@@ -25,6 +25,7 @@ import {
   fetchLeaderboard,
   requestErrorMessage,
   SavedSessionRequiresConfirmation,
+  getSavedPlayerNickname,
   startPlayer,
 } from './missionProgress.js'
 
@@ -86,7 +87,13 @@ export default function App() {
 
   const startButton = useRef(null)
   const infoDialog = useRef(null)
+  const nameActions = useRef(null)
   const playerName = nickname.trim()
+
+  useEffect(() => {
+    if (!restoreConfirmation) return
+    nameActions.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
+  }, [restoreConfirmation, startupError])
 
   function returnToWelcome() {
     setConfirmed(false)
@@ -96,14 +103,15 @@ export default function App() {
     requestAnimationFrame(() => startButton.current?.focus())
   }
 
-  async function startOnlinePlayer(replaceInvalidSession = false) {
-    if (!playerName || startupInProgress.current) return
+  async function startOnlinePlayer(replaceInvalidSession = false, nicknameOverride = null) {
+    const name = (nicknameOverride ?? playerName).trim()
+    if (!name || startupInProgress.current) return
 
     startupInProgress.current = true
     setStarting(true)
     setStartupError('')
     try {
-      const player = await startPlayer(playerName, { replaceInvalidSession })
+      const player = await startPlayer(name, { replaceInvalidSession })
       setPlayerId(player.id)
       setSessionToken(player.sessionToken)
       setCompletedMissionIds(player.completedMissionIds)
@@ -128,6 +136,14 @@ export default function App() {
 
   function confirmName(event) {
     event.preventDefault()
+    if (restoreConfirmation) {
+      const savedNickname = getSavedPlayerNickname()
+      if (savedNickname) {
+        setNickname(savedNickname)
+        startOnlinePlayer(false, savedNickname)
+        return
+      }
+    }
     startOnlinePlayer()
   }
 
@@ -185,26 +201,27 @@ export default function App() {
   }
 
   function refreshSavedProgress() {
-    if (!playerId || !sessionToken) return Promise.resolve()
+    if (!playerId || !sessionToken) return Promise.resolve(null)
     return loadPlayerProgress(playerId, sessionToken).then((progress) => {
       applyProgress(progress.completed_mission_ids, progress.mission_scores, progress.total_score)
+      return progress
     }).catch((error) => {
       console.warn('Could not refresh saved progress.', error)
+      return null
     })
   }
 
-  function recordResult(correct, attemptResult = null) {
+  async function recordResult(correct, attemptResult = null) {
     if (activeMission === 4) {
-      if (!correct) return
+      if (!correct) return null
       if (playerId && sessionToken) {
-        refreshSavedProgress()
-        return
+        return refreshSavedProgress()
       }
-      if (completedMissionIds.includes(4)) return
+      if (completedMissionIds.includes(4)) return { mission_scores: missionScores, total_score: totalScore }
       const updated = [...completedMissionIds, 4]
-      const scores = { ...missionScores, 4: 0 }
+      const scores = { ...missionScores, 4: 200 }
       applyProgress(updated, scores, Object.values(scores).reduce((total, score) => total + score, 0))
-      return
+      return { mission_scores: scores, total_score: Object.values(scores).reduce((total, score) => total + score, 0) }
     }
 
     if (playerId) return
@@ -380,18 +397,22 @@ export default function App() {
             {startupError && <aside className="backend-startup-error" role="alert">
               {restoreConfirmation ? <>
                 <strong>{startupError}</strong>
-                <span>Starting a new player creates a fresh server profile and replaces the saved session on this browser only after creation succeeds. Any progress in the old session will no longer be available here.</span>
+                <span>
+                  {getSavedPlayerNickname()
+                    ? `Continue as Cyber ${getSavedPlayerNickname()} to keep that saved progress, or start a new player. Starting a new player creates a fresh server profile and replaces the saved session on this browser only after creation succeeds.`
+                    : 'Starting a new player creates a fresh server profile and replaces the saved session on this browser only after creation succeeds. Any progress in the old session will no longer be available here.'}
+                </span>
               </> : <span>{startupError}</span>}
             </aside>}
           </div>
 
-          <div className="name-actions">
+          <div className="name-actions" ref={nameActions}>
             <button
               className="game-button name-continue"
               type="submit"
               disabled={!playerName || starting}
             >
-              {starting ? 'Starting...' : startupError ? 'Retry' : 'Continue'}
+              {starting ? 'Starting...' : restoreConfirmation && getSavedPlayerNickname() ? `Continue as Cyber ${getSavedPlayerNickname()}` : startupError ? 'Try again' : 'Continue'}
             </button>
             {startupError && !starting && <div className="startup-recovery-actions">
               {restoreConfirmation && <button className="game-button startup-secondary" type="button" onClick={() => startOnlinePlayer(true)}>Start a new player</button>}

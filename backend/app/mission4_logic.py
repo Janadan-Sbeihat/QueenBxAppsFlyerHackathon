@@ -1,5 +1,7 @@
 """Round order for Mission 4. These helpers never accept chat text."""
 
+MISSION4_SCORE = 200
+
 
 def hint_status(session: dict, round_id: str) -> str:
     if session["completed"] or session["current_round"] == "done":

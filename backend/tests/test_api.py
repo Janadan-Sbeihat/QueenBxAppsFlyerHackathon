@@ -3,6 +3,7 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
+from postgrest.exceptions import APIError
 
 from app.main import app, database
 
@@ -199,6 +200,55 @@ class Rpc:
         return Result(response)
 
 
+class CompleteMission4Rpc:
+    def __init__(self, client, args):
+        self.client = client
+        self.args = args
+
+    def execute(self):
+        player_id = self.args["p_player_id"]
+        sessions = [
+            row for row in self.client.tables.get("mission_sessions", [])
+            if row["player_id"] == player_id and row["mission_id"] == 4
+        ]
+        session = sessions[0] if sessions else None
+        if (
+            not session
+            or not session.get("phone_resolved")
+            or not session.get("school_resolved")
+            or not session.get("completed")
+            or session.get("current_round") != "done"
+        ):
+            raise AssertionError("Finish both Social Hub rounds first")
+        missions = self.client.tables.setdefault("mission_results", [])
+        mission_row = next((row for row in missions if (
+            row["player_id"], row["mission_id"]
+        ) == (player_id, 4)), None)
+        if mission_row:
+            if not mission_row.get("completed"):
+                mission_row["attempts"] = (mission_row.get("attempts") or 0) + 1
+            mission_row["completed"] = True
+            if not mission_row.get("score"):
+                mission_row["score"] = 200
+        else:
+            mission_row = {
+                "player_id": player_id,
+                "mission_id": 4,
+                "attempts": 1,
+                "completed": True,
+                "score": 200,
+            }
+            missions.append(mission_row)
+        completed_rows = [row for row in missions if row["player_id"] == player_id and row["completed"]]
+        return Result({
+            "mission_completed": True,
+            "mission_score": mission_row["score"],
+            "total_score": sum(row["score"] for row in completed_rows),
+            "completed_mission_ids": sorted(row["mission_id"] for row in completed_rows),
+            "mission_scores": {row["mission_id"]: row["score"] for row in completed_rows},
+        })
+
+
 class FakeClient:
     def __init__(self):
         self.tables = {
@@ -210,6 +260,7 @@ class FakeClient:
         }
         self.next_player_id = 1
         self.next_session_id = 1
+        self.missing_complete_mission_4 = False
 
     def table(self, name):
         return Query(self, name)
@@ -217,6 +268,15 @@ class FakeClient:
     def rpc(self, name, args):
         if name == "record_mission_attempt":
             return LegacyAttemptRpc(self, args)
+        if name == "complete_mission_4":
+            if self.missing_complete_mission_4:
+                raise APIError({
+                    "message": "Could not find the function public.complete_mission_4",
+                    "code": "PGRST202",
+                    "hint": None,
+                    "details": None,
+                })
+            return CompleteMission4Rpc(self, args)
         return Rpc(self, name, args)
 
 

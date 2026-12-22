@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import BackButton from './BackButton.jsx'
+import MissionHeader from './MissionHeader.jsx'
 import safiAvatar from './assets/mission-map/safi-mission-map.png'
 import { requestErrorMessage } from './missionProgress.js'
 import { scoreForFailedAttempts } from './missionRules.js'
@@ -13,7 +13,7 @@ const details = [
   { id: 'school', text: 'Riverbend Middle School', unsafe: true, reason: 'A school name can help someone work out where Alex studies.' },
   { id: 'address', text: '42 Maple Lane, Apartment 3', unsafe: true, reason: 'A home address tells people exactly where Alex lives.' },
   { id: 'routine', text: 'I walk home alone every day at 3:15!', unsafe: true, reason: 'A daily routine tells strangers when and where Alex may be alone.' },
-  { id: 'hobby', text: 'I love drawing dragons and space robots.', unsafe: false, reason: 'A general hobby is usually okay to share when it does not reveal where Alex is or when Alex will be there.' },
+  { id: 'hobby', text: 'drawing dragons and space robots', unsafe: false, reason: 'A general hobby is usually okay to share when it does not reveal where Alex is or when Alex will be there.' },
   { id: 'photo', text: 'my blue school uniform and the library sign behind me', unsafe: true, reason: 'Uniforms, signs, and familiar places can reveal Alex’s school or location.' },
   { id: 'snack', text: 'strawberry ice cream is my favorite snack', unsafe: false, reason: 'A favorite snack does not tell people where Alex lives, studies, or will be.' },
 ]
@@ -109,13 +109,16 @@ export default function Mission1({ onBack, onSuccess, onAttempt, completedMissio
   }
 
   return <main className="mission-screen">
-    <BackButton onBack={onBack} />
     <section className="mission-screen-content" aria-labelledby="mission1-title">
-      <header className="mission-screen-heading">
-        <div className="mission-progress" aria-label="Mission 1 of 5"><i className="current"/><i/><i/><i/></div>
-        <div className="mission-title-row"><FootprintIcon/><h1 id="mission1-title">Identity Station</h1></div>
-        <p>Your digital identity is your responsibility!<br />Alex just joined the digital world. Can you spot what should stay private?</p>
-      </header>
+      <MissionHeader
+        missionId={1}
+        completedMissionIds={completedMissionIds}
+        onBack={onBack}
+        icon={<FootprintIcon />}
+        title="Identity Station"
+        titleId="mission1-title"
+        description={<>Your digital identity is your responsibility!<br />Alex just joined the digital world. Can you spot what should stay private?</>}
+      />
       <article className="social-post" aria-label="Alex Rivera's public social media post">
         <header className="post-heading">
           <div className="alex-avatar" aria-hidden="true">A</div>

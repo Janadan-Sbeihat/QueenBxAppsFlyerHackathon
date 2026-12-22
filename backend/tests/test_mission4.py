@@ -104,7 +104,9 @@ class Mission4Tests(unittest.TestCase):
         self.assertEqual(body["caption"], "")
         self.assertIn("isn't available", body["message"])
         self.assertNotIn("audio_key", body)
-        self.assertNotIn(4, self.progress()["completed_mission_ids"])
+        progress = self.progress()
+        self.assertNotIn(4, progress["completed_mission_ids"])
+        self.assertNotIn("4", progress["mission_scores"])
         again = self.start()
         self.assertEqual(again["round_id"], "phone")
         self.assertFalse(again["phone_resolved"])
@@ -126,7 +128,9 @@ class Mission4Tests(unittest.TestCase):
         self.assertEqual(phone.status_code, 200)
         self.assertEqual(phone.json()["round_id"], "school")
         self.assertFalse(phone.json()["completed"])
-        self.assertNotIn(4, self.progress()["completed_mission_ids"])
+        unfinished = self.progress()
+        self.assertNotIn(4, unfinished["completed_mission_ids"])
+        self.assertNotIn("4", unfinished["mission_scores"])
 
         school = self.client.post(
             f"/api/players/{self.player_id}/missions/4/rounds/school/resolve",
@@ -141,7 +145,10 @@ class Mission4Tests(unittest.TestCase):
         )
         self.assertTrue(repeat.json()["completed"])
         self.assertEqual(self.mission4_attempts(), 1)
-        self.assertIn(4, self.progress()["completed_mission_ids"])
+        progress = self.progress()
+        self.assertIn(4, progress["completed_mission_ids"])
+        self.assertEqual(progress["mission_scores"]["4"], 200)
+        self.assertEqual(progress["total_score"], 800)
 
         blocked = self.client.post(
             f"/api/players/{self.player_id}/missions/5/attempts",
@@ -150,6 +157,111 @@ class Mission4Tests(unittest.TestCase):
         )
         self.assertEqual(blocked.status_code, 200)
         self.assertTrue(blocked.json()["mission_completed"])
+
+    def test_fresh_player_earns_200_once_and_unlocks_mission_5(self):
+        session = self.start()
+        before = self.progress()
+        self.assertEqual(before["total_score"], 600)
+        self.client.post(
+            f"/api/players/{self.player_id}/missions/4/rounds/phone/resolve",
+            headers=self.headers,
+            json={"session_id": session["session_id"], "outcome": "safe_reply"},
+        )
+        school = self.client.post(
+            f"/api/players/{self.player_id}/missions/4/rounds/school/resolve",
+            headers=self.headers,
+            json={"session_id": session["session_id"], "outcome": "safe_reply"},
+        )
+        self.assertTrue(school.json()["completed"])
+        first = self.progress()
+        self.assertEqual(first["mission_scores"]["4"], 200)
+        self.assertEqual(first["total_score"], 800)
+        self.assertEqual(first["completed_mission_ids"], [1, 2, 3, 4])
+
+        duplicate = self.client.post(
+            f"/api/players/{self.player_id}/missions/4/rounds/school/resolve",
+            headers=self.headers,
+            json={"session_id": session["session_id"], "outcome": "safe_reply"},
+        )
+        self.assertTrue(duplicate.json()["completed"])
+        self.assertEqual(self.progress()["total_score"], 800)
+        self.assertEqual(self.mission4_attempts(), 1)
+
+        replay = self.start()
+        self.assertEqual(replay["round_id"], "phone")
+        self.assertFalse(replay["completed"])
+        self.client.post(
+            f"/api/players/{self.player_id}/missions/4/rounds/phone/resolve",
+            headers=self.headers,
+            json={"session_id": replay["session_id"], "outcome": "safe_reply"},
+        )
+        self.client.post(
+            f"/api/players/{self.player_id}/missions/4/rounds/school/resolve",
+            headers=self.headers,
+            json={"session_id": replay["session_id"], "outcome": "safe_reply"},
+        )
+        after_replay = self.progress()
+        self.assertEqual(after_replay["mission_scores"]["4"], 200)
+        self.assertEqual(after_replay["total_score"], 800)
+
+        unlocked = self.client.post(
+            f"/api/players/{self.player_id}/missions/5/attempts",
+            headers=self.headers,
+            json={"stage": "decision", "answers": "stop_report", "request_id": str(uuid4())},
+        )
+        self.assertEqual(unlocked.status_code, 200)
+        self.assertTrue(unlocked.json()["mission_completed"])
+
+    def test_missing_rpc_fallback_awards_200_once(self):
+        self.store.missing_complete_mission_4 = True
+        session = self.start()
+        self.client.post(
+            f"/api/players/{self.player_id}/missions/4/rounds/phone/resolve",
+            headers=self.headers,
+            json={"session_id": session["session_id"], "outcome": "safe_reply"},
+        )
+        school = self.client.post(
+            f"/api/players/{self.player_id}/missions/4/rounds/school/resolve",
+            headers=self.headers,
+            json={"session_id": session["session_id"], "outcome": "safe_reply"},
+        )
+        self.assertTrue(school.json()["completed"])
+        first = self.progress()
+        self.assertEqual(first["mission_scores"]["4"], 200)
+        self.assertEqual(first["total_score"], 800)
+        self.assertEqual(first["completed_mission_ids"], [1, 2, 3, 4])
+
+        duplicate = self.client.post(
+            f"/api/players/{self.player_id}/missions/4/rounds/school/resolve",
+            headers=self.headers,
+            json={"session_id": session["session_id"], "outcome": "safe_reply"},
+        )
+        self.assertTrue(duplicate.json()["completed"])
+        after = self.progress()
+        self.assertEqual(after["mission_scores"]["4"], 200)
+        self.assertEqual(after["total_score"], 800)
+        self.assertEqual(self.mission4_attempts(), 1)
+
+        unlocked = self.client.post(
+            f"/api/players/{self.player_id}/missions/5/attempts",
+            headers=self.headers,
+            json={"stage": "decision", "answers": "stop_report", "request_id": str(uuid4())},
+        )
+        self.assertEqual(unlocked.status_code, 200)
+        self.assertTrue(unlocked.json()["mission_completed"])
+
+    def test_returning_early_does_not_award_mission_4(self):
+        session = self.start()
+        self.client.post(
+            f"/api/players/{self.player_id}/missions/4/rounds/phone/resolve",
+            headers=self.headers,
+            json={"session_id": session["session_id"], "outcome": "safe_reply"},
+        )
+        resumed = self.start()
+        self.assertEqual(resumed["round_id"], "school")
+        progress = self.progress()
+        self.assertNotIn(4, progress["completed_mission_ids"])
+        self.assertEqual(progress["total_score"], 600)
 
     def test_mission_5_requires_mission_4(self):
         response = self.client.post(

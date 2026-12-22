@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import BackButton from './BackButton.jsx'
+import MissionHeader from './MissionHeader.jsx'
 import envelope from './assets/mission-map/phishing.svg'
 import { requestErrorMessage } from './missionProgress.js'
 import { scoreForFailedAttempts } from './missionRules.js'
@@ -126,7 +126,6 @@ export default function Mission3({
   sessionToken = null,
 }) {
   const playerName = nickname.trim() || 'player'
-  const completedCount = completedMissionIds.length
   const [previewOpen, setPreviewOpen] = useState(false)
   const [selected, setSelected] = useState([])
   const [inspectChecked, setInspectChecked] = useState(false)
@@ -141,9 +140,12 @@ export default function Mission3({
   const safi = useSafiCoach({ playerId, sessionToken, missionId: 3, challengeId })
   const [inspectFailures, setInspectFailures] = useState(0)
   const [decisionFailures, setDecisionFailures] = useState(0)
+  const [savedMissionScore, setSavedMissionScore] = useState(null)
   const inspectScore = scoreForFailedAttempts(inspectFailures)
   const decisionScore = scoreForFailedAttempts(decisionFailures)
-  const missionScore = completedMissionIds.includes(3) ? (missionScores[3] ?? 0) : inspectScore + decisionScore
+  const missionScore = Number.isInteger(savedMissionScore)
+    ? savedMissionScore
+    : completedMissionIds.includes(3) ? (missionScores[3] ?? 0) : inspectScore + decisionScore
 
   const inspectResult = inspectFeedback(selected)
   const nextResult = actionFeedback(choice)
@@ -213,9 +215,11 @@ export default function Mission3({
     const accepted = serverResult ? serverResult.correct : result.ok
     setActionChecked(true)
     if (!accepted) setDecisionFailures((current) => current + 1)
+    const savedScore = serverResult?.mission_score
     onResult(accepted, serverResult ?? (accepted ? { mission_score: missionScore } : null))
     if (accepted) {
       safi.clear()
+      if (Number.isInteger(savedScore)) setSavedMissionScore(savedScore)
       setComplete(true)
     } else {
       safi.ask('incorrect_decision')
@@ -230,55 +234,15 @@ export default function Mission3({
 
   return (
     <main className="mission3-screen">
-      <header className="mission3-topbar">
-        <div className="mission3-brand">
-          <BackButton onBack={onBack} />
-          <div className="mission3-brand-text">
-            <svg viewBox="0 0 56 64" aria-hidden="true">
-              <defs>
-                <linearGradient id="mission3-crest" x2="0" y2="1">
-                  <stop stopColor="#1bcbff" /><stop offset="1" stopColor="#0940c8" />
-                </linearGradient>
-              </defs>
-              <path d="M28 3Q43 11 53 11V28Q53 50 28 61Q3 50 3 28V11Q13 11 28 3Z"
-                fill="url(#mission3-crest)" stroke="#5afcff" strokeWidth="4" strokeLinejoin="round" />
-              <path d="M20 29v-5a8 8 0 0 1 16 0v5" fill="none" stroke="white" strokeWidth="4" />
-              <rect x="15" y="26" width="26" height="18" rx="4" fill="white" />
-              <path d="M28 33v5" stroke="#0751c8" strokeWidth="4" strokeLinecap="round" />
-            </svg>
-            <span>Cyber Escape</span>
-          </div>
-        </div>
-
-        <ol className="mission3-progress" aria-label="Mission 3 of 5">
-          {[1, 2, 3, 4, 5].map((id) => {
-            const done = completedMissionIds.includes(id)
-            const current = id === 3
-            return (
-              <li
-                key={id}
-                className={`${done ? 'done' : ''} ${current ? 'current' : ''}`.trim()}
-                aria-current={current ? 'step' : undefined}
-              >
-                {id}
-              </li>
-            )
-          })}
-        </ol>
-
-        <p className="mission3-counter" aria-live="polite">
-          <strong>{completedCount} / 5</strong>
-          <span>missions complete</span>
-        </p>
-      </header>
-
-      <div className="mission3-heading">
-        <img src={envelope} alt="" width="72" height="62" />
-        <div>
-          <h1>Mission 3: Scam Zone</h1>
-          <p>The Profile Check</p>
-        </div>
-      </div>
+      <MissionHeader
+        missionId={3}
+        completedMissionIds={completedMissionIds}
+        onBack={onBack}
+        icon={<img className="mission-header-icon" src={envelope} alt="" />}
+        title="Mission 3: Scam Zone"
+        titleId="mission3-title"
+        description="The Profile Check"
+      />
 
       <div className="mission3-layout">
         <aside className="mission3-safi">

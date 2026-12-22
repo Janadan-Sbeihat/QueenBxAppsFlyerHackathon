@@ -4,7 +4,8 @@
 .mission5-content { position: relative; z-index: 1; width: min(100%, 820px); text-align: center; animation: mission5-enter .35s ease both; }
 .mission5-header { margin-bottom: 18px; }
 .mission5-progress { margin-bottom: 13px; }
-.mission5-shield { color: #62f3ff; font-size: clamp(2.3rem, 5vw, 3.5rem); text-shadow: 0 0 15px #14dbff; }
+.mission5-shield { color: #62f3ff; font-size: clamp(2.3rem, 5vw, 3.5rem); text-shadow: 0 0 15px #14dbff; line-height: 1; }
+.mission-header .mission5-shield { display: block; }
 .mission5-underlay-copy,.mission5-prompt { color: #f0f3ff; font-size: 1.12rem; line-height: 1.5; }
 .mission5-underlay-copy { max-width: 560px; margin: 28px auto; }
 .mission5-stage { animation: mission5-enter .35s ease both; }

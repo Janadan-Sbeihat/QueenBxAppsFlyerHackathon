@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import BackButton from './BackButton.jsx'
+import MissionHeader from './MissionHeader.jsx'
+import passwordIcon from './assets/mission-map/password.svg'
 import safiAvatar from './assets/mission-map/safi-mission-map.png'
 import { requestErrorMessage } from './missionProgress.js'
 import { scoreForFailedAttempts } from './missionRules.js'
@@ -22,6 +23,7 @@ const categories = [{ id: 'weak', label: 'Weak' }, { id: 'risky', label: 'Person
 const tiles = ['River', 'Planet', 'Tiger', 'Purple', 'Cloud', 'Rocket', '47', '82', '!', '#']
 const personalInfo = ['alex', 'rivera', 'birthday', 'school', 'max', 'dog', 'may14']
 const stages = ['DETECTIVE', 'BUILD', 'SECURE']
+const challengeNames = ['Detective', 'Build', 'Secure']
 const actions = [
   { id: 'change', safe: true, title: 'Change the compromised password', reason: 'Use a new password that is unique to this account.' },
   { id: 'two-factor', safe: true, title: 'Enable two-factor authentication', reason: 'A second sign-in check can help block someone who knows the password.' },
@@ -32,13 +34,24 @@ const actions = [
   { id: 'share', safe: false, title: 'Share the password with a friend', reason: 'Passwords are private. Friends can make mistakes or pass them along.' },
 ]
 
-function Progress({ stage }) {
-  const label = stage >= 3 ? 'Mission 2 completed' : `Mission 2, ${stages[stage]} challenge, ${stage + 1} of 3`
-  return <div className="mission-progress vault-progress" aria-label={label}>{stages.map((name, index) => <i key={name} className={index < stage ? 'done' : index === stage ? 'current' : ''} aria-hidden="true" />)}</div>
+function challengeLabel(stage) {
+  if (stage >= stages.length) return ''
+  return `Challenge ${stage + 1} of ${stages.length} · ${challengeNames[stage]}`
 }
 
-function Header({ stage, title, children }) {
-  return <header className="mission-screen-heading vault-heading"><Progress stage={stage} /><div className="vault-stage-label">CHALLENGE 0{stage + 1} / {stages[stage]}</div><h1>{title}</h1>{children && <p>{children}</p>}</header>
+function Header({ stage, title, titleId, completedMissionIds, onBack, children }) {
+  return (
+    <MissionHeader
+      missionId={2}
+      completedMissionIds={completedMissionIds}
+      onBack={onBack}
+      icon={<img className="mission-header-icon" src={passwordIcon} alt="" />}
+      title={title}
+      titleId={titleId}
+      description={children}
+      challengeLabel={challengeLabel(stage)}
+    />
+  )
 }
 
 function EvidenceCard({ item, choice, inspected, submitted, attempt, onInspect, onChoose }) {
@@ -53,7 +66,7 @@ function EvidenceCard({ item, choice, inspected, submitted, attempt, onInspect, 
   </article>
 }
 
-function Detective({ onContinue, onPoints, onDecisions, onHint, onAttempt, playerId, sessionToken }) {
+function Detective({ onContinue, onPoints, onDecisions, onHint, onAttempt, playerId, sessionToken, completedMissionIds, onBack }) {
   const safi = useSafiCoach({ playerId, sessionToken, missionId: 2, challengeId: 'detective' })
   const [choices, setChoices] = useState({})
   const [inspected, setInspected] = useState([])
@@ -95,7 +108,7 @@ function Detective({ onContinue, onPoints, onDecisions, onHint, onAttempt, playe
   const accepted = submitted ? (serverCorrect ?? correct) : correct
 
   return <section className="mission-screen-content vault-content" aria-labelledby="detective-title">
-    <Header stage={0} title="Password Detective">Inspect each piece of fictional evidence. Classify it as weak, risky because of personal clues, or stronger. Never enter a real password.</Header>
+    <Header stage={0} title="Password Detective" titleId="detective-title" completedMissionIds={completedMissionIds} onBack={onBack}>Inspect each piece of fictional evidence. Classify it as weak, risky because of personal clues, or stronger. Never enter a real password.</Header>
     <div className="evidence-grid">{cases.map((item) => <EvidenceCard key={item.password} item={item} choice={choices[item.password]} inspected={inspected.includes(item.password)} submitted={submitted} attempt={attempt} onInspect={() => setInspected((current) => current.includes(item.password) ? current.filter((value) => value !== item.password) : [...current, item.password])} onChoose={(password, category) => { if (!submitted) { safi.clear(); setChoices((current) => ({ ...current, [password]: category })) } }} />)}</div>
     <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={2} challengeId="detective" scene="password-detective" coach={safi} />
     {submitted && !accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>{correctCount} of {cases.length} evidence cards classified correctly.</strong></aside>}
@@ -109,7 +122,7 @@ function StrengthMeter({ evaluation }) {
   return <div className={`vault-strength ${evaluation.level}`} aria-live="polite"><div><span>Password strength</span><strong>{evaluation.label}</strong></div><div className="vault-strength-track"><i style={{ width: `${evaluation.percent}%` }} /></div></div>
 }
 
-function PasswordArchitect({ onContinue, onPoints, onDecisions, onHint, onAttempt, playerId, sessionToken }) {
+function PasswordArchitect({ onContinue, onPoints, onDecisions, onHint, onAttempt, playerId, sessionToken, completedMissionIds, onBack }) {
   const safi = useSafiCoach({ playerId, sessionToken, missionId: 2, challengeId: 'build' })
   const [selected, setSelected] = useState([])
   const [attempt, setAttempt] = useState(0)
@@ -149,7 +162,7 @@ function PasswordArchitect({ onContinue, onPoints, onDecisions, onHint, onAttemp
   const accepted = submitted ? (serverCorrect ?? evaluation.secure) : evaluation.secure
 
   return <section className="mission-screen-content vault-content" aria-labelledby="architect-title">
-    <Header stage={1} title="Password Architect">Build a unique passphrase for Alex’s fictional art account. Click tiles to add them. Click a tile in your workspace to remove it.</Header>
+    <Header stage={1} title="Password Architect" titleId="architect-title" completedMissionIds={completedMissionIds} onBack={onBack}>Build a unique passphrase for Alex’s fictional art account. Click tiles to add them. Click a tile in your workspace to remove it.</Header>
     <div className="architect-layout">
       <div className="architect-workspace">
         <strong className="architect-label">YOUR FICTIONAL PASSWORD</strong>
@@ -174,7 +187,7 @@ function AccountAction({ action, selected, submitted, onToggle }) {
   return <button type="button" className={`account-action ${selected ? 'chosen' : ''} ${submitted ? correct ? 'classified' : 'review' : ''}`} aria-pressed={selected} disabled={submitted} onClick={onToggle}><span className="account-action-mark" aria-hidden="true">{selected ? '✓' : '+'}</span><span><strong>{action.title}</strong>{submitted && <small>{action.reason}</small>}</span></button>
 }
 
-function SecureAccount({ onComplete, onPoints, onDecisions, onHint, onAttempt, playerId, sessionToken }) {
+function SecureAccount({ onComplete, onPoints, onDecisions, onHint, onAttempt, playerId, sessionToken, completedMissionIds, onBack }) {
   const safi = useSafiCoach({ playerId, sessionToken, missionId: 2, challengeId: 'secure' })
   const [selected, setSelected] = useState([])
   const [transfer, setTransfer] = useState('')
@@ -218,7 +231,7 @@ function SecureAccount({ onComplete, onPoints, onDecisions, onHint, onAttempt, p
   const accepted = submitted ? (serverCorrect ?? correct) : correct
 
   return <section className="mission-screen-content vault-content" aria-labelledby="secure-title">
-    <Header stage={2} title="Protect Alex’s Account">A suspicious sign-in appeared. Select every action that helps Alex regain control. Then solve the shared-computer situation.</Header>
+    <Header stage={2} title="Protect Alex’s Account" titleId="secure-title" completedMissionIds={completedMissionIds} onBack={onBack}>A suspicious sign-in appeared. Select every action that helps Alex regain control. Then solve the shared-computer situation.</Header>
     <div className="account-dashboard">
       <header className="account-dashboard-header"><div className="account-avatar" aria-hidden="true">A</div><div><strong>Alex’s art account</strong><span>Security center · sign-in alert</span></div><span className="account-alert">Review needed</span></header>
       <div className="account-notice"><strong>New sign-in we don’t recognize</strong><span>Device: Windows computer · Location: Unknown · Just now</span></div>
@@ -234,12 +247,18 @@ function SecureAccount({ onComplete, onPoints, onDecisions, onHint, onAttempt, p
   </section>
 }
 
-function Completion({ score, decisions, hints, onBack }) {
+function Completion({ score, decisions, hints, onBack, completedMissionIds }) {
   const stars = score >= 270 ? 3 : score >= 195 ? 2 : 1
   return <section className="mission-screen-content vault-content vault-completion" aria-labelledby="vault-complete-title">
-    <Progress stage={3} />
+    <MissionHeader
+      missionId={2}
+      completedMissionIds={completedMissionIds}
+      onBack={onBack}
+      icon={<img className="mission-header-icon" src={passwordIcon} alt="" />}
+      title="Password Vault Secured!"
+      titleId="vault-complete-title"
+    />
     <img src={safiAvatar} alt="Safi, your robot guide" />
-    <h1 id="vault-complete-title">Password Vault Secured!</h1>
     <p className="vault-completion-score">{score} points · {'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</p>
     <div className="mission-feedback"><strong>{decisions} correct decisions · {hints} hints used</strong><span>Use long, unique passwords. Avoid predictable patterns and personal information. Turn on two-factor authentication, keep recovery details safe, and never share passwords.</span></div>
     <SafiMessage>You protected Alex’s account with smart choices. Nice work, Cyber Hero!</SafiMessage>
@@ -269,12 +288,11 @@ export default function Mission2({ onBack, onSuccess, onAttempt, completedMissio
   }
 
   return <main className="mission-screen vault-screen">
-    <BackButton onBack={onBack} />
     <div className="vault-stage-transition" key={stage}>
-      {stage === 0 && <Detective onContinue={advance} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} playerId={playerId} sessionToken={sessionToken} />}
-      {stage === 1 && <PasswordArchitect onContinue={advance} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} playerId={playerId} sessionToken={sessionToken} />}
-      {stage === 2 && <SecureAccount onComplete={complete} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} playerId={playerId} sessionToken={sessionToken} />}
-      {stage === 3 && <Completion score={score} decisions={decisions} hints={hints} onBack={onBack} />}
+      {stage === 0 && <Detective onContinue={advance} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} playerId={playerId} sessionToken={sessionToken} completedMissionIds={completedMissionIds} onBack={onBack} />}
+      {stage === 1 && <PasswordArchitect onContinue={advance} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} playerId={playerId} sessionToken={sessionToken} completedMissionIds={completedMissionIds} onBack={onBack} />}
+      {stage === 2 && <SecureAccount onComplete={complete} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} playerId={playerId} sessionToken={sessionToken} completedMissionIds={completedMissionIds} onBack={onBack} />}
+      {stage === 3 && <Completion score={score} decisions={decisions} hints={hints} onBack={onBack} completedMissionIds={completedMissionIds} />}
     </div>
   </main>
 }

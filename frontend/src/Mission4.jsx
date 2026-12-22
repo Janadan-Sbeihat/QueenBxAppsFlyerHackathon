@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import BackButton from './BackButton.jsx'
+import MissionHeader from './MissionHeader.jsx'
 import privacy from './assets/mission-map/privacy.svg'
 import SafiGuide from './safi/SafiGuide.jsx'
 import { useSafiSpeech } from './safi/useSafiSpeech.js'
@@ -49,11 +49,11 @@ export default function Mission4({
   onResult,
   nickname = '',
   completedMissionIds = [],
+  missionScores = {},
   playerId = null,
   sessionToken = null,
 }) {
   const playerName = nickname.trim() || 'player'
-  const completedCount = completedMissionIds.length
   const [session, setSession] = useState(freshSession)
   const [booted, setBooted] = useState(false)
   const [draft, setDraft] = useState('')
@@ -62,7 +62,10 @@ export default function Mission4({
   const [typing, setTyping] = useState(false)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
+  const [sessionError, setSessionError] = useState(false)
+  const [bootNonce, setBootNonce] = useState(0)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
+  const [savedScore, setSavedScore] = useState(null)
   const screenRef = useRef(null)
   const logRef = useRef(null)
   const composerRef = useRef(null)
@@ -111,6 +114,9 @@ export default function Mission4({
   useEffect(() => {
     let cancel = false
     async function boot() {
+      setBooted(false)
+      setSessionError(false)
+      setNotice('')
       const local = readLocal(playerId)
       let next = reconcileSession(null, local)
       if (playerId && sessionToken) {
@@ -118,8 +124,14 @@ export default function Mission4({
           const server = await startSocialHubSession(playerId, sessionToken)
           if (!cancel) next = reconcileSession(server, local)
         } catch (error) {
-          if (!cancel && error.status === 403 && !completedRef.current.includes(3)) {
+          if (cancel) return
+          if (error.status === 403 && !completedRef.current.includes(3)) {
             setNotice('Complete Mission 3 before opening the Social Hub.')
+          } else {
+            setNotice('Could not load this chat from the game server. Check the connection, then try again.')
+            setSessionError(true)
+            setBooted(false)
+            return
           }
         }
       }
@@ -131,7 +143,7 @@ export default function Mission4({
     return () => {
       cancel = true
     }
-  }, [playerId, sessionToken])
+  }, [playerId, sessionToken, bootNonce])
 
   useEffect(() => {
     if (!booted) return
@@ -261,11 +273,11 @@ export default function Mission4({
         completed = Boolean(result.completed)
         nextRound = result.round_id === 'done' ? 'done' : result.round_id
       } catch (error) {
-        if (error.status === 409 || error.status === 403) {
-          setSending(false)
-          setNotice('Finish this part of the chat before moving on.')
-          return
-        }
+        setSending(false)
+        setNotice(error.status === 409 || error.status === 403
+          ? 'Finish this part of the chat before moving on.'
+          : 'Could not save this reply. Check the connection, then send it again.')
+        return
       }
     }
 
@@ -286,7 +298,12 @@ export default function Mission4({
     setHint(null)
     setAvailability('')
     setSession(nextSession)
-    if (completed) onResult?.(true, { savedOnServer })
+    if (completed) {
+      const progress = await onResult?.(true, { savedOnServer })
+      const nextScore = progress?.mission_scores?.[4] ?? progress?.mission_scores?.['4']
+      if (Number.isInteger(nextScore)) setSavedScore(nextScore)
+      else if (!savedOnServer) setSavedScore(200)
+    }
   }
 
   function commitChat(text) {
@@ -325,49 +342,15 @@ export default function Mission4({
 
   return (
     <main ref={screenRef} className={`mission4-screen ${keyboardOpen ? 'keyboard-open' : ''}`}>
-      <header className="mission4-topbar">
-        <div className="mission4-brand">
-          <BackButton onBack={leave} />
-          <div className="mission4-brand-text">
-            <svg viewBox="0 0 56 64" aria-hidden="true">
-              <defs>
-                <linearGradient id="mission4-crest" x2="0" y2="1">
-                  <stop stopColor="#1bcbff" /><stop offset="1" stopColor="#0940c8" />
-                </linearGradient>
-              </defs>
-              <path d="M28 3Q43 11 53 11V28Q53 50 28 61Q3 50 3 28V11Q13 11 28 3Z"
-                fill="url(#mission4-crest)" stroke="#5afcff" strokeWidth="4" strokeLinejoin="round" />
-              <path d="M20 29v-5a8 8 0 0 1 16 0v5" fill="none" stroke="white" strokeWidth="4" />
-              <rect x="15" y="26" width="26" height="18" rx="4" fill="white" />
-              <path d="M28 33v5" stroke="#0751c8" strokeWidth="4" strokeLinecap="round" />
-            </svg>
-            <span>Cyber Escape</span>
-          </div>
-        </div>
-        <ol className="mission4-progress" aria-label="Mission 4 of 5">
-          {[1, 2, 3, 4, 5].map((id) => {
-            const done = completedMissionIds.includes(id)
-            const current = id === 4
-            return (
-              <li key={id} className={`${done ? 'done' : ''} ${current ? 'current' : ''}`.trim()} aria-current={current ? 'step' : undefined}>
-                {id}
-              </li>
-            )
-          })}
-        </ol>
-        <p className="mission4-counter" aria-live="polite">
-          <strong>{completedCount} / 5</strong>
-          <span>missions complete</span>
-        </p>
-      </header>
-
-      <div className="mission4-heading">
-        <img src={privacy} alt="" width="72" height="62" />
-        <div>
-          <h1>Mission 4: Social Hub</h1>
-          <p>Chat with Riley and keep private details to yourself.</p>
-        </div>
-      </div>
+      <MissionHeader
+        missionId={4}
+        completedMissionIds={completedMissionIds}
+        onBack={leave}
+        icon={<img className="mission-header-icon" src={privacy} alt="" />}
+        title="Mission 4: Social Hub"
+        titleId="mission4-title"
+        description="Chat with Riley and keep private details to yourself."
+      />
 
       <div className="mission4-body">
         <SafiGuide
@@ -406,11 +389,17 @@ export default function Mission4({
             {session.roundId === 'done' && (
               <p className="mission4-done" role="status">
                 Mission complete. You kept your phone number and your school private.
+                {Number.isInteger(savedScore ?? missionScores[4]) ? ` You earned ${savedScore ?? missionScores[4]} points.` : ''}
               </p>
             )}
           </div>
 
           {notice && <p className="mission4-notice" role="status">{notice}</p>}
+          {sessionError && (
+            <button className="mission4-send" type="button" onClick={() => setBootNonce((current) => current + 1)}>
+              Try again
+            </button>
+          )}
         </section>
 
         {session.roundId === 'done' ? (
@@ -432,7 +421,11 @@ export default function Mission4({
               disabled={!booted || sending}
               onChange={(event) => updateDraft(event.target.value)}
             />
-            <button className="mission4-send" type="submit" disabled={!booted || sending || !draft.trim()}>
+            <button
+              className="mission4-send"
+              type="submit"
+              disabled={!booted || sending || !draft.trim() || inspectDraft(draft, session.roundId).send !== 'allow'}
+            >
               Send
             </button>
           </form>

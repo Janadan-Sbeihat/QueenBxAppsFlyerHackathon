@@ -10,7 +10,7 @@
 .cyber-leaderboard h2 { margin: 0 0 14px; color: #f4dcff; text-align: center; }
 .cyber-leaderboard-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .cyber-leaderboard-list li { display: grid; grid-template-columns: 48px 1fr auto; align-items: center; gap: 12px; padding: 11px 13px; border-radius: 12px; background: rgba(114, 62, 170, .2); }
-.cyber-leaderboard-list li > span:last-child { color: #73f2ff; font-weight: 800; }
+.cyber-leaderboard-list li > span:last-child { color: #73f2ff; font-weight: 800; white-space: nowrap; }
 .cyber-leaderboard-rank { color: #ffe277; font-weight: 900; }
 .cyber-leaderboard-error { text-align: center; }
 .cyber-leaderboard-error button { border: 1px solid #6cf4ff; border-radius: 999px; padding: 8px 18px; color: white; background: #5533a1; font: inherit; font-weight: 700; cursor: pointer; }

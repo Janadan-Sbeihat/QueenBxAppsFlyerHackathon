@@ -25,6 +25,14 @@
   outline-offset: 4px;
 }
 
+.mission-screen .back-button,
+.mission3-screen .back-button,
+.mission4-screen .back-button,
+.name-screen .back-button,
+body > .back-button {
+  position: fixed;
+}
+
 @media (max-width: 700px) {
   .back-button {
     top: max(16px, env(safe-area-inset-top));

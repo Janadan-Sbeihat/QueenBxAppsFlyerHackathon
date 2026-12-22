@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import BackButton from './BackButton.jsx'
+import MissionHeader from './MissionHeader.jsx'
 import { requestErrorMessage } from './missionProgress.js'
 import { scoreForFailedAttempts } from './missionRules.js'
 import SafiCoach from './safi/SafiCoach.jsx'
@@ -7,7 +7,6 @@ import { useSafiCoach } from './safi/useSafiCoach.js'
 import './MissionScreens.css'
 import './Mission5.css'
 
-const missionIds = [1, 2, 3, 4, 5]
 const simulatedFields = [
   { label: 'Cardholder name', placeholder: 'SIMULATION ONLY' },
   { label: 'Card number', placeholder: '0000 0000 0000 0000' },
@@ -15,15 +14,8 @@ const simulatedFields = [
   { label: 'Security code', placeholder: '000' },
 ]
 
-function ProgressHeader({ completedMissionIds }) {
-  const completed = new Set(completedMissionIds)
-  return <header className="mission-screen-heading mission5-header">
-    <div className="mission-progress mission5-progress" aria-label="Mission 5 of 5">
-      {missionIds.map((id) => <i key={id} className={id === 5 ? 'current' : completed.has(id) ? 'done' : ''} />)}
-    </div>
-    <div className="mission-title-row"><span className="mission5-shield" aria-hidden="true">★</span><h1>Mission 5: Reward Trap</h1></div>
-    <p>One final message will test your online safety skills.</p>
-  </header>
+function Mission5Icon() {
+  return <span className="mission5-shield" aria-hidden="true">★</span>
 }
 
 function StarIcon() {
@@ -139,10 +131,17 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
   }
 
   return <main className="mission-screen mission5-screen">
-    <BackButton onBack={onBack} />
     <div className="mission5-content">
       {testMode && <p className="mission5-test-banner" role="status">DEVELOPMENT TEST MODE · Mock score: 400 points · Progress is not saved</p>}
-      <ProgressHeader completedMissionIds={completedMissionIds} />
+      <MissionHeader
+        missionId={5}
+        completedMissionIds={completedMissionIds}
+        onBack={onBack}
+        icon={<Mission5Icon />}
+        title="Mission 5: Reward Trap"
+        titleId="mission5-title"
+        description="One final message will test your online safety skills."
+      />
       {step === 0 && <p className="mission5-underlay-copy">Your final challenge is ready. Stay alert when an offer asks for private information.</p>}
       {step === 1 && <section className="mission5-stage" aria-labelledby="mission5-reward-title">
         <div className="mission5-reward-card">

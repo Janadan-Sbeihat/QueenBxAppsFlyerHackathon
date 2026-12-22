@@ -11,7 +11,7 @@ from fastapi import HTTPException
 from postgrest.exceptions import APIError
 
 from .db import DatabaseNotConfigured, get_supabase
-from .mission4_logic import apply_resolve, hint_status
+from .mission4_logic import MISSION4_SCORE, apply_resolve, hint_status
 
 logger = logging.getLogger(__name__)
 
@@ -67,6 +67,7 @@ class MemoryRepository:
                 "mission_id": mission_id,
                 "completed": correct,
                 "attempts": 1,
+                "score": MISSION4_SCORE if correct and mission_id == 4 else 0,
                 "completed_at": _now() if correct else None,
             }
         else:
@@ -77,6 +78,8 @@ class MemoryRepository:
                 current["completed_at"] = current["completed_at"] or _now()
             elif correct:
                 current["completed"] = True
+            if correct and mission_id == 4 and not current.get("score"):
+                current["score"] = MISSION4_SCORE
         self.results[key] = current
         return current
 
@@ -125,9 +128,19 @@ class MemoryRepository:
             raise HTTPException(status_code=409, detail="That round is not available yet")
         return session
 
+    def complete_mission_4(self, player_id: int) -> dict:
+        session = self.get_session(player_id)
+        if not session or not session["completed"] or session["current_round"] != "done":
+            raise HTTPException(status_code=409, detail="Finish both Social Hub rounds first")
+        if not self.mission_completed(player_id, 3):
+            raise HTTPException(status_code=403, detail="Complete Mission 3 before Mission 4")
+        row = self.results.get((player_id, 4))
+        if row and row["completed"] and row.get("score", 0) > 0:
+            return row
+        return self.record_attempt(player_id, 4, True)
+
     def ensure_mission_complete(self, player_id: int) -> None:
-        if not self.mission_completed(player_id, 4):
-            self.record_attempt(player_id, 4, True)
+        self.complete_mission_4(player_id)
 
     def resolve_round(self, player_id: int, session_id: int, round_id: str) -> dict:
         session = self.require_session(player_id, session_id)
@@ -153,6 +166,12 @@ def _missing_sessions_table(error: Exception) -> bool:
     code = getattr(error, "code", None)
     message = str(getattr(error, "message", error))
     return code == "PGRST205" or "mission_sessions" in message
+
+
+def _missing_complete_mission_4(error: Exception) -> bool:
+    code = getattr(error, "code", None)
+    message = str(getattr(error, "message", error)).lower()
+    return code in {"PGRST202", "42883"} or "could not find the function" in message
 
 
 def _blank_fallback_session(player_id: int, session_id: int) -> dict:
@@ -220,6 +239,80 @@ class SupabaseRepository:
             "record_mission_attempt",
             {"p_player_id": player_id, "p_mission_id": mission_id, "p_correct": correct},
         ).execute().data
+        return result[0] if isinstance(result, list) else result
+
+    def _mission4_result(self, player_id: int) -> dict | None:
+        rows = (
+            self.client().table("mission_results")
+            .select("*")
+            .eq("player_id", player_id)
+            .eq("mission_id", 4)
+            .limit(1)
+            .execute()
+            .data
+        )
+        return rows[0] if rows else None
+
+    def _complete_mission_4_fallback(self, player_id: int) -> dict:
+        if not self.mission_completed(player_id, 3):
+            raise HTTPException(status_code=403, detail="Complete Mission 3 before Mission 4")
+        session = self.get_session(player_id)
+        if (
+            not session
+            or not session.get("phone_resolved")
+            or not session.get("school_resolved")
+            or not session.get("completed")
+            or session.get("current_round") != "done"
+        ):
+            raise HTTPException(status_code=409, detail="Finish both Social Hub rounds first")
+
+        current = self._mission4_result(player_id)
+        if current and current.get("completed") and int(current.get("score") or 0) > 0:
+            return current
+        if current:
+            updated = (
+                self.client().table("mission_results")
+                .update({
+                    "completed": True,
+                    "score": MISSION4_SCORE if int(current.get("score") or 0) == 0 else current["score"],
+                    "completed_at": current.get("completed_at") or _now().isoformat(),
+                    "attempts": current.get("attempts") or 1,
+                })
+                .eq("player_id", player_id)
+                .eq("mission_id", 4)
+                .execute()
+                .data
+            )
+            return updated[0] if updated else self._mission4_result(player_id)
+        inserted = (
+            self.client().table("mission_results")
+            .insert({
+                "player_id": player_id,
+                "mission_id": 4,
+                "completed": True,
+                "attempts": 1,
+                "score": MISSION4_SCORE,
+                "completed_at": _now().isoformat(),
+            })
+            .execute()
+            .data
+        )
+        return inserted[0]
+
+    def complete_mission_4(self, player_id: int) -> dict:
+        self.get_player(player_id)
+        try:
+            result = self.client().rpc("complete_mission_4", {"p_player_id": player_id}).execute().data
+        except APIError as error:
+            if _missing_complete_mission_4(error):
+                logger.warning("complete_mission_4 is unavailable; awarding Mission 4 from the API")
+                return self._complete_mission_4_fallback(player_id)
+            message = str(getattr(error, "message", error))
+            if "Finish both Social Hub rounds first" in message:
+                raise HTTPException(status_code=409, detail="Finish both Social Hub rounds first") from error
+            if "Complete Mission 3 before Mission 4" in message:
+                raise HTTPException(status_code=403, detail="Complete Mission 3 before Mission 4") from error
+            raise
         return result[0] if isinstance(result, list) else result
 
     def _use_fallback_sessions(self, error: Exception) -> bool:
@@ -332,8 +425,7 @@ class SupabaseRepository:
         return session
 
     def ensure_mission_complete(self, player_id: int) -> None:
-        if not self.mission_completed(player_id, 4):
-            self.record_attempt(player_id, 4, True)
+        self.complete_mission_4(player_id)
 
     def resolve_round(self, player_id: int, session_id: int, round_id: str) -> dict:
         session = self.require_session(player_id, session_id)

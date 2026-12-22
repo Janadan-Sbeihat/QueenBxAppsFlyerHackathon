@@ -143,6 +143,10 @@ function loadSavedPlayer() {
   }
 }
 
+export function getSavedPlayerNickname() {
+  return loadSavedPlayer()?.nickname || ''
+}
+
 function invalidSessionError(message) {
   const error = new Error(message)
   error.status = 502

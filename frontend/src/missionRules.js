@@ -1,4 +1,5 @@
 export const playableMissionIds = Object.freeze([1, 2, 3, 4, 5])
+export const mission4Score = 200
 
 export function allPlayableMissionsComplete(completedMissionIds) {
   const completed = new Set(completedMissionIds)

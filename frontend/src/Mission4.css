@@ -15,13 +15,16 @@
   color: #fff;
 }
 
-.mission4-topbar,
-.mission4-heading,
+.mission4-screen .mission-header,
 .mission4-body {
   position: relative;
   z-index: 1;
   width: min(100%, 1080px);
   margin-inline: auto;
+}
+
+.mission4-screen .mission-header {
+  width: min(100%, 760px);
 }
 
 .mission4-topbar {
@@ -39,9 +42,9 @@
   min-width: 0;
 }
 
-.mission4-screen .back-button {
-  position: static;
+.mission4-screen .mission-header {
   flex: none;
+  margin-bottom: 10px;
 }
 
 .mission4-brand-text {
@@ -389,22 +392,22 @@
   .mission4-counter span { display: none; }
 }
 
-.mission4-screen.keyboard-open .mission4-heading,
+.mission4-screen.keyboard-open .mission-header .mission-title-row,
+.mission4-screen.keyboard-open .mission-header-copy,
 .mission4-screen.keyboard-open .mission4-pin,
-.mission4-screen.keyboard-open .mission4-progress,
 .mission4-screen.keyboard-open .mission4-chat-head p {
   display: none;
 }
 
 @media (max-height: 620px) {
-  .mission4-heading,
+  .mission4-screen .mission-header .mission-title-row,
+  .mission4-screen .mission-header-copy,
   .mission4-pin,
-  .mission4-progress,
   .mission4-chat-head p {
     display: none;
   }
 
-  .mission4-heading {
+  .mission4-screen .mission-header {
     margin: 0;
   }
 
