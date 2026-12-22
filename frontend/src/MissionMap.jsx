@@ -1,8 +1,6 @@
 import safi from './assets/mission-map/safi-mission-map.png'
 import laptop from './assets/mission-map/laptop.svg'
 import password from './assets/mission-map/password.svg'
-import phishing from './assets/mission-map/phishing.svg'
-import privacy from './assets/mission-map/privacy.svg'
 import castle from './assets/mission-map/castle.svg'
 import BackButton from './BackButton.jsx'
 import MissionCity from './MissionCity.jsx'
@@ -11,8 +9,6 @@ import './MissionMap.css'
 const missions = [
   { id: 1, title: 'Know Your Space', icon: laptop, x: 25, y: 82, mobileX: 64 },
   { id: 2, title: 'Create Strong Passwords', icon: password, x: 40, y: 66, mobileX: 35 },
-  { id: 3, title: 'Spot Online Tricks', icon: phishing, x: 54, y: 51, mobileX: 65 },
-  { id: 4, title: 'Protect Your Privacy', icon: privacy, x: 69, y: 36, mobileX: 35 },
   { id: 5, title: 'Be a Cyber Hero!', icon: castle, x: 85, y: 22, mobileX: 63 },
 ]
 
@@ -100,11 +96,12 @@ function MapHeader({ onBack, completed }) {
 export default function MissionMap({ onBack, onSelectMission, completedMissionIds = [], badgeNotice = null }) {
   const completed = new Set(completedMissionIds)
   const nextMission = missions.find(({ id }) => !completed.has(id))
+  const completedAvailable = missions.filter(({ id }) => completed.has(id)).length
 
   return (
     <main className="mission-map">
       <MissionCity />
-      <MapHeader onBack={onBack} completed={completed.size} />
+      <MapHeader onBack={onBack} completed={completedAvailable} />
       {badgeNotice}
       <div className="mission-map-route">
         <svg className="mission-map-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
