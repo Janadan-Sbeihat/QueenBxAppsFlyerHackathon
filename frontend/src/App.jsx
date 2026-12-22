@@ -7,6 +7,7 @@ import MissionMap from './MissionMap.jsx'
 import MissionCity from './MissionCity.jsx'
 import Mission1 from './Mission1.jsx'
 import Mission2 from './Mission2.jsx'
+import Mission3 from './Mission3.jsx'
 import Mission5 from './Mission5.jsx'
 import {
   hasShownBadgeNotice,
@@ -17,7 +18,7 @@ import {
   startPlayer,
 } from './missionProgress.js'
 
-const missionScreens = { 1: Mission1, 2: Mission2, 5: Mission5 }
+const missionScreens = { 1: Mission1, 2: Mission2, 3: Mission3, 5: Mission5 }
 
 function IntroSkyline() {
   return (

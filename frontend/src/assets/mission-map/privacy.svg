@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 166 158">
+  <defs>
+    <linearGradient id="border" x2=".4" y2="1">
+      <stop stop-color="#fff"/><stop offset=".32" stop-color="#c8bbff"/>
+      <stop offset=".6" stop-color="#9b84ff"/><stop offset="1" stop-color="#6f40dd"/>
+    </linearGradient>
+    <linearGradient id="purple" x2=".3" y2="1">
+      <stop stop-color="#f28bff"/><stop offset=".42" stop-color="#a141fc"/><stop offset="1" stop-color="#4715ad"/>
+    </linearGradient>
+    <linearGradient id="face" x2=".25" y2="1">
+      <stop stop-color="#fff"/><stop offset=".64" stop-color="#ebf7ff"/><stop offset="1" stop-color="#b598ff"/>
+    </linearGradient>
+    <linearGradient id="blue" x2=".3" y2="1">
+      <stop stop-color="#baffff"/><stop offset=".35" stop-color="#2dfcff"/><stop offset="1" stop-color="#0086fa"/>
+    </linearGradient>
+    <path id="gear" fill-rule="evenodd" d="M-7-36h14l2 9 4 2 8-5 10 10-5 8 2 4 9 2V7l-9 2-2 4 5 8-10 10-8-5-4 2-2 9H-7l-2-9-4-2-8 5-10-10 5-8-2-4-9-2V-6l9-2 2-4-5-8 10-10 8 5 4-2zM0-15a15 15 0 1 0 0 30 15 15 0 1 0 0-30"/>
+  </defs>
+  <g stroke-linejoin="round">
+    <path d="M72 7q30 17 63 21v40q0 56-63 88Q9 124 9 68V28Q42 24 72 7" fill="#482595" stroke="#2b1a73" stroke-width="4"/>
+    <path d="M68 3q30 17 63 21v40q0 56-63 88Q5 120 5 64V24Q38 20 68 3Z" fill="url(#border)" stroke="#e1d3ff" stroke-width="3"/>
+    <path d="M68 16q28 15 52 17v31q0 48-52 76-52-28-52-76V33q24-2 52-17Z" fill="url(#purple)" stroke="#55209c" stroke-width="4"/>
+    <path d="M68 18q28 15 50 17v29q0 46-50 74" fill="#4215b6" opacity=".38"/>
+    <path d="M21 65V37q24-3 46-15" fill="none" stroke="#fea0ff" stroke-linecap="round" stroke-width="3"/>
+    <path d="M41 98a27 23 0 1 1 54 0q-27 12-54 0M86 59a18 18 0 1 1-36 0 18 18 0 1 1 36 0" fill="#43188d" transform="translate(0 4)"/>
+    <path d="M41 98a27 23 0 1 1 54 0q-27 12-54 0M86 59a18 18 0 1 1-36 0 18 18 0 1 1 36 0" fill="url(#face)"/>
+    <g transform="translate(124 114) rotate(12)" stroke-width="3">
+      <circle r="22" fill="#092773"/>
+      <use href="#gear" y="4" fill="#064ac6" stroke="#102678" stroke-width="6"/>
+      <use href="#gear" fill="url(#blue)" stroke="#9bfcff"/>
+      <circle r="18" fill="none" stroke="#008aea"/>
+    </g>
+  </g>
+</svg>
