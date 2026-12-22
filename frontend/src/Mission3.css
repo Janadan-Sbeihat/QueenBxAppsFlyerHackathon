@@ -162,29 +162,48 @@
 
 .mission3-layout {
   display: grid;
-  grid-template-columns: 132px minmax(0, 1.45fr) minmax(250px, 0.82fr);
-  gap: 14px;
+  grid-template-columns: minmax(168px, 220px) minmax(0, 1fr);
+  grid-template-areas: 'safi content';
+  gap: 18px;
   align-items: start;
-  width: min(100%, 1120px);
+  width: min(100%, 1040px);
   margin: 0 auto;
 }
 
 .mission3-safi,
+.mission3-content,
 .mission3-message,
 .mission3-panel {
   min-width: 0;
 }
 
 .mission3-safi {
+  grid-area: safi;
   display: grid;
   justify-items: center;
   gap: 8px;
   padding-top: 4px;
 }
 
+.mission3-safi .safi-coach {
+  width: 100%;
+  margin: 0;
+}
+
+.mission3-safi .safi-guide-art {
+  width: min(180px, 100%);
+}
+
+.mission3-content {
+  grid-area: content;
+  display: grid;
+  gap: 14px;
+  width: 100%;
+}
+
 .mission3-safi img {
   display: block;
-  width: min(100%, 124px);
+  width: min(100%, 180px);
   height: auto;
   filter: drop-shadow(0 0 14px #37ccff88);
 }
@@ -230,6 +249,7 @@
 .mission3-message,
 .mission3-panel {
   align-self: start;
+  width: 100%;
 }
 
 .mission3-message {
@@ -368,6 +388,7 @@
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
   min-height: 40px;
   padding: 6px 10px;
   border: 2px solid #8aa7fa66;
@@ -377,6 +398,7 @@
   text-align: left;
   font-size: 0.92rem;
   font-weight: 700;
+  overflow-wrap: anywhere;
 }
 
 .mission3-option {
@@ -451,6 +473,7 @@
 
 .mission3-check {
   min-width: 132px;
+  max-width: 100%;
   min-height: 48px;
   padding: 8px 22px;
   border: 2px solid #efcaff;
@@ -461,6 +484,7 @@
   font-size: 1.15rem;
   font-weight: 850;
   text-shadow: 0 2px 3px #421780;
+  overflow-wrap: anywhere;
 }
 
 .mission3-check:disabled {
@@ -494,13 +518,16 @@
   .mission3-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'message'
-      'safi'
-      'panel';
+      'content'
+      'safi';
     gap: 10px;
   }
 
-  .mission3-message { grid-area: message; }
+  .mission3-content {
+    grid-area: content;
+    gap: 10px;
+  }
+
   .mission3-safi {
     grid-area: safi;
     display: flex;
@@ -511,15 +538,31 @@
     padding: 0;
   }
 
-  .mission3-safi > img {
-    display: none;
+  .mission3-safi .safi-coach {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .mission3-safi .safi-guide {
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .mission3-safi .safi-guide-art {
+    width: 56px;
+  }
+
+  .mission3-safi .safi-coach-hint {
+    flex: none;
   }
 
   .mission3-hint {
     flex: 1 1 100%;
   }
-
-  .mission3-panel { grid-area: panel; }
 
   .mission3-preview {
     grid-template-columns: minmax(0, 1fr);

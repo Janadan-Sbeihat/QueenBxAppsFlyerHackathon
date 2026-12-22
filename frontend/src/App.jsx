@@ -3,6 +3,8 @@ import BackButton from './BackButton.jsx'
 import './App.css'
 import SafiAvatar from './SafiAvatar.jsx'
 import safiName from './assets/safi-name.png'
+import queenBLogo from './assets/queenb-logo.svg'
+import appsFlyerLogo from './assets/appsflyer-logo.svg'
 import MissionMap from './MissionMap.jsx'
 import MissionCity from './MissionCity.jsx'
 import Mission1 from './Mission1.jsx'
@@ -454,6 +456,12 @@ export default function App() {
           >
             Start Game
           </button>
+        </div>
+
+        <div className="welcome-partners" aria-label="QueenB and AppsFlyer">
+          <img className="welcome-partners-queenb" src={queenBLogo} alt="QueenB" />
+          <span className="welcome-partners-x" aria-hidden="true">×</span>
+          <img className="welcome-partners-appsflyer" src={appsFlyerLogo} alt="AppsFlyer" />
         </div>
 
         <dialog

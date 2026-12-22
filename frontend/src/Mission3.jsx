@@ -257,146 +257,148 @@ export default function Mission3({
           />
         </aside>
 
-        <article className="mission3-message" aria-labelledby="mission3-message-title">
-          <BadgeArt />
-          <h2 id="mission3-message-title">Your profile badge is ready!</h2>
-          <p className="mission3-greeting">Hi, {playerName}!</p>
-          <p>Nice work completing Mission 2. Sign in again to add your badge.</p>
+        <div className="mission3-content">
+          <article className="mission3-message" aria-labelledby="mission3-message-title">
+            <BadgeArt />
+            <h2 id="mission3-message-title">Your profile badge is ready!</h2>
+            <p className="mission3-greeting">Hi, {playerName}!</p>
+            <p>Nice work completing Mission 2. Sign in again to add your badge.</p>
 
-          <div className="mission3-message-actions">
-            <button
-              className="mission3-badge-button"
-              type="button"
-              onClick={() => setPreviewOpen(true)}
-            >
-              View My Badge
-            </button>
-            {previewOpen && (
-              <div className="mission3-preview" role="region" aria-label="Link preview">
-                <p>
-                  <span>Link destination</span>
-                  <strong>rewards.cyberescape-check.example</strong>
-                </p>
-                <p>
-                  <span>Game website</span>
-                  <strong>cyberescape.example</strong>
-                </p>
-              </div>
-            )}
-            <button
-              className="mission3-preview-link"
-              type="button"
-              onClick={() => setPreviewOpen(true)}
-            >
-              Preview link
-            </button>
-          </div>
-        </article>
-
-        <section className="mission3-panel" aria-labelledby="mission3-panel-title">
-          {step === 1 ? (
-            <>
-              <h2 id="mission3-panel-title">Which details should make you pause?</h2>
-              <div className="mission3-options" role="group" aria-label="Warning signs">
-                {clues.map((clue) => {
-                  const chosen = selected.includes(clue.id)
-                  const intended = intendedClues.includes(clue.id)
-                  return (
-                    <label
-                      key={clue.id}
-                      className={`mission3-option ${chosen ? 'chosen' : ''} ${inspectChecked && chosen && intended ? 'right' : ''} ${inspectChecked && chosen && !intended ? 'wrong' : ''}`}
-                    >
-                      <input
-                        type="checkbox"
-                        checked={chosen}
-                        disabled={inspectChecked}
-                        onChange={() => toggleClue(clue.id)}
-                      />
-                      <span>{clue.label}</span>
-                    </label>
-                  )
-                })}
-              </div>
-              {inspectChecked && !inspectResult.ok && (
-                <aside className="mission3-feedback retry" role="status">
-                  <strong>{inspectResult.title}</strong>
-                  <span>{inspectResult.detail}</span>
-                </aside>
-              )}
-            </>
-          ) : (
-            <>
-              <h2 id="mission3-panel-title">What would you do next?</h2>
-              {inspectResult.ok && !complete && (
-                <p className="mission3-step-note">{inspectResult.detail}</p>
-              )}
-              <div className="mission3-options" role="radiogroup" aria-label="Next action">
-                {nextChoices.map((item) => (
-                  <button
-                    key={item.id}
-                    type="button"
-                    role="radio"
-                    aria-checked={choice === item.id}
-                    disabled={complete || submitting}
-                    className={`mission3-choice ${choice === item.id ? 'chosen' : ''} ${actionChecked && item.id === 'profile' ? 'right' : ''} ${actionChecked && choice === item.id && item.id !== 'profile' ? 'wrong' : ''}`}
-                    onClick={() => {
-                      if (!complete) {
-                        safi.clear()
-                        setChoice(item.id)
-                        setActionChecked(false)
-                      }
-                    }}
-                  >
-                    {item.label}
-                  </button>
-                ))}
-              </div>
-              {actionChecked && (
-                <aside className={`mission3-feedback ${nextResult.ok ? 'success' : 'retry'}`} role="status">
-                  <strong>{nextResult.title}</strong>
-                  <span>{nextResult.detail}</span>
-                </aside>
-              )}
-            </>
-          )}
-
-          <div className="mission3-check-wrap">
-            {complete ? (
-              <button className="mission3-check" type="button" onClick={onBack}>
-                Mission Complete · {missionScore} points · Back to Mission Map
+            <div className="mission3-message-actions">
+              <button
+                className="mission3-badge-button"
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+              >
+                View My Badge
               </button>
-            ) : step === 1 ? (
-              inspectChecked && !inspectResult.ok ? (
-                <button className="mission3-check" type="button" onClick={retryInspect}>
+              {previewOpen && (
+                <div className="mission3-preview" role="region" aria-label="Link preview">
+                  <p>
+                    <span>Link destination</span>
+                    <strong>rewards.cyberescape-check.example</strong>
+                  </p>
+                  <p>
+                    <span>Game website</span>
+                    <strong>cyberescape.example</strong>
+                  </p>
+                </div>
+              )}
+              <button
+                className="mission3-preview-link"
+                type="button"
+                onClick={() => setPreviewOpen(true)}
+              >
+                Preview link
+              </button>
+            </div>
+          </article>
+
+          <section className="mission3-panel" aria-labelledby="mission3-panel-title">
+            {step === 1 ? (
+              <>
+                <h2 id="mission3-panel-title">Which details should make you pause?</h2>
+                <div className="mission3-options" role="group" aria-label="Warning signs">
+                  {clues.map((clue) => {
+                    const chosen = selected.includes(clue.id)
+                    const intended = intendedClues.includes(clue.id)
+                    return (
+                      <label
+                        key={clue.id}
+                        className={`mission3-option ${chosen ? 'chosen' : ''} ${inspectChecked && chosen && intended ? 'right' : ''} ${inspectChecked && chosen && !intended ? 'wrong' : ''}`}
+                      >
+                        <input
+                          type="checkbox"
+                          checked={chosen}
+                          disabled={inspectChecked}
+                          onChange={() => toggleClue(clue.id)}
+                        />
+                        <span>{clue.label}</span>
+                      </label>
+                    )
+                  })}
+                </div>
+                {inspectChecked && !inspectResult.ok && (
+                  <aside className="mission3-feedback retry" role="status">
+                    <strong>{inspectResult.title}</strong>
+                    <span>{inspectResult.detail}</span>
+                  </aside>
+                )}
+              </>
+            ) : (
+              <>
+                <h2 id="mission3-panel-title">What would you do next?</h2>
+                {inspectResult.ok && !complete && (
+                  <p className="mission3-step-note">{inspectResult.detail}</p>
+                )}
+                <div className="mission3-options" role="radiogroup" aria-label="Next action">
+                  {nextChoices.map((item) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      role="radio"
+                      aria-checked={choice === item.id}
+                      disabled={complete || submitting}
+                      className={`mission3-choice ${choice === item.id ? 'chosen' : ''} ${actionChecked && item.id === 'profile' ? 'right' : ''} ${actionChecked && choice === item.id && item.id !== 'profile' ? 'wrong' : ''}`}
+                      onClick={() => {
+                        if (!complete) {
+                          safi.clear()
+                          setChoice(item.id)
+                          setActionChecked(false)
+                        }
+                      }}
+                    >
+                      {item.label}
+                    </button>
+                  ))}
+                </div>
+                {actionChecked && (
+                  <aside className={`mission3-feedback ${nextResult.ok ? 'success' : 'retry'}`} role="status">
+                    <strong>{nextResult.title}</strong>
+                    <span>{nextResult.detail}</span>
+                  </aside>
+                )}
+              </>
+            )}
+
+            <div className="mission3-check-wrap">
+              {complete ? (
+                <button className="mission3-check" type="button" onClick={onBack}>
+                  Mission Complete · {missionScore} points · Back to Mission Map
+                </button>
+              ) : step === 1 ? (
+                inspectChecked && !inspectResult.ok ? (
+                  <button className="mission3-check" type="button" onClick={retryInspect}>
+                    Try again
+                  </button>
+                ) : (
+                  <button
+                    className="mission3-check"
+                    type="button"
+                    disabled={!selected.length || submitting}
+                    onClick={checkInspect}
+                  >
+                    {submitting ? 'Checking…' : connectionError ? 'Retry Connection' : 'Check'}
+                  </button>
+                )
+              ) : actionChecked && !nextResult.ok ? (
+                <button className="mission3-check" type="button" onClick={retryAction}>
                   Try again
                 </button>
               ) : (
                 <button
                   className="mission3-check"
                   type="button"
-                  disabled={!selected.length || submitting}
-                  onClick={checkInspect}
+                  disabled={!choice || submitting}
+                  onClick={checkAction}
                 >
-                  {submitting ? 'Checking…' : connectionError ? 'Retry Connection' : 'Check'}
+                  {submitting ? 'Checking…' : 'Check'}
                 </button>
-              )
-            ) : actionChecked && !nextResult.ok ? (
-              <button className="mission3-check" type="button" onClick={retryAction}>
-                Try again
-              </button>
-            ) : (
-              <button
-                className="mission3-check"
-                type="button"
-                disabled={!choice || submitting}
-                onClick={checkAction}
-              >
-                {submitting ? 'Checking…' : 'Check'}
-              </button>
-            )}
-          </div>
-          {apiError && <aside className="mission3-feedback retry" role="alert">{apiError}</aside>}
-        </section>
+              )}
+            </div>
+            {apiError && <aside className="mission3-feedback retry" role="alert">{apiError}</aside>}
+          </section>
+        </div>
       </div>
     </main>
   )
