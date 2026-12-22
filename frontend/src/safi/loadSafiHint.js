@@ -11,8 +11,8 @@ function unavailable() {
 
 // The request carries the allowlisted summary and fictional context only.
 // A failed request never substitutes a prerecorded coaching line.
-export async function loadSafiHint({ playerId, sessionId, roundId, summary, signal }) {
-  if (!playerId || !sessionId) return unavailable()
+export async function loadSafiHint({ playerId, sessionToken, sessionId, roundId, summary, signal }) {
+  if (!playerId || !sessionToken || !sessionId) return unavailable()
   let body
   try {
     body = buildHintEvent({ sessionId, roundId, summary })
@@ -21,7 +21,7 @@ export async function loadSafiHint({ playerId, sessionId, roundId, summary, sign
   }
 
   try {
-    const data = await requestSocialHubHint(playerId, body, HINT_WAIT_MS, signal)
+    const data = await requestSocialHubHint(playerId, sessionToken, body, HINT_WAIT_MS, signal)
     if (!data?.available) return unavailable()
     if (data.result === 'safe') {
       return { available: true, result: 'safe', caption: '', suggestedReply: '', message: '' }

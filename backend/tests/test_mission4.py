@@ -7,39 +7,89 @@ from fastapi.testclient import TestClient
 
 os.environ.pop("OPENAI_API_KEY", None)
 
-from app.main import app, get_repository
-from app.repository import MemoryRepository
+from app.main import app, database
 from app.safi_hints import build_prompt, generate_hint
+from test_api import FakeClient
+
+
+DETECTIVE_ANSWERS = {
+    "alex123": "risky",
+    "12345678": "weak",
+    "password2026": "weak",
+    "MyDog2020": "risky",
+    "Blue!River#Moon47": "stronger",
+    "Sun-Coffee-Planet-82": "stronger",
+}
 
 
 class Mission4Tests(unittest.TestCase):
     def setUp(self):
         os.environ["OPENAI_API_KEY"] = ""
-        self.repo = MemoryRepository()
-        app.dependency_overrides[get_repository] = lambda: self.repo
+        self.store = FakeClient()
+        app.dependency_overrides[database] = lambda: self.store
         self.client = TestClient(app)
         player = self.client.post("/api/players", json={"nickname": "Luna"}).json()
         self.player_id = player["id"]
-        for mission_id in (1, 2, 3):
-            self.client.post(f"/api/players/{self.player_id}/missions/{mission_id}", json={"correct": True})
+        self.headers = {"Authorization": f"Bearer {player['session_token']}"}
+        self.complete_through_mission_3()
 
     def tearDown(self):
         app.dependency_overrides.clear()
 
+    def complete_through_mission_3(self):
+        posts = [
+            (1, {"stage": "identity", "answers": ["name", "school", "address", "routine", "photo"]}),
+            (2, {"stage": "detective", "answers": DETECTIVE_ANSWERS}),
+            (2, {"stage": "build", "answers": ["River", "Planet", "Tiger", "Purple", "47", "!"]}),
+            (2, {"stage": "secure", "answers": {
+                "selected": ["change", "two-factor", "sessions", "logout", "recovery"],
+                "transfer": "logout",
+            }}),
+            (3, {"stage": "inspect", "answers": ["address", "signin"]}),
+            (3, {"stage": "decision", "answers": "profile"}),
+        ]
+        for mission_id, body in posts:
+            response = self.client.post(
+                f"/api/players/{self.player_id}/missions/{mission_id}/attempts",
+                headers=self.headers,
+                json=body,
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+
     def start(self):
-        response = self.client.post(f"/api/players/{self.player_id}/missions/4/session")
-        self.assertEqual(response.status_code, 200)
+        response = self.client.post(
+            f"/api/players/{self.player_id}/missions/4/session",
+            headers=self.headers,
+        )
+        self.assertEqual(response.status_code, 200, response.text)
         return response.json()
+
+    def progress(self):
+        return self.client.get(
+            f"/api/players/{self.player_id}/progress",
+            headers=self.headers,
+        ).json()
+
+    def mission4_attempts(self):
+        row = next(
+            item for item in self.store.tables["mission_results"]
+            if item["player_id"] == self.player_id and item["mission_id"] == 4
+        )
+        return row["attempts"]
 
     def test_mission_3_is_required(self):
         other = self.client.post("/api/players", json={"nickname": "Neo"}).json()
-        response = self.client.post(f"/api/players/{other['id']}/missions/4/session")
+        response = self.client.post(
+            f"/api/players/{other['id']}/missions/4/session",
+            headers={"Authorization": f"Bearer {other['session_token']}"},
+        )
         self.assertEqual(response.status_code, 403)
 
     def test_hint_does_not_complete_a_round(self):
         session = self.start()
         response = self.client.post(
             f"/api/players/{self.player_id}/missions/4/hints",
+            headers=self.headers,
             json={
                 "session_id": session["session_id"],
                 "round_id": "phone",
@@ -53,8 +103,7 @@ class Mission4Tests(unittest.TestCase):
         self.assertEqual(body["caption"], "")
         self.assertIn("isn't available", body["message"])
         self.assertNotIn("audio_key", body)
-        progress = self.client.get(f"/api/players/{self.player_id}/progress").json()
-        self.assertNotIn(4, progress["completed_mission_ids"])
+        self.assertNotIn(4, self.progress()["completed_mission_ids"])
         again = self.start()
         self.assertEqual(again["round_id"], "phone")
         self.assertFalse(again["phone_resolved"])
@@ -63,38 +112,58 @@ class Mission4Tests(unittest.TestCase):
         session = self.start()
         early = self.client.post(
             f"/api/players/{self.player_id}/missions/4/rounds/school/resolve",
+            headers=self.headers,
             json={"session_id": session["session_id"], "outcome": "safe_reply"},
         )
         self.assertEqual(early.status_code, 409)
 
         phone = self.client.post(
             f"/api/players/{self.player_id}/missions/4/rounds/phone/resolve",
+            headers=self.headers,
             json={"session_id": session["session_id"], "outcome": "safe_reply"},
         )
         self.assertEqual(phone.status_code, 200)
         self.assertEqual(phone.json()["round_id"], "school")
         self.assertFalse(phone.json()["completed"])
-        self.assertNotIn(4, self.client.get(f"/api/players/{self.player_id}/progress").json()["completed_mission_ids"])
+        self.assertNotIn(4, self.progress()["completed_mission_ids"])
 
         school = self.client.post(
             f"/api/players/{self.player_id}/missions/4/rounds/school/resolve",
+            headers=self.headers,
             json={"session_id": session["session_id"], "outcome": "safe_reply"},
         )
         self.assertTrue(school.json()["completed"])
         repeat = self.client.post(
             f"/api/players/{self.player_id}/missions/4/rounds/school/resolve",
+            headers=self.headers,
             json={"session_id": session["session_id"], "outcome": "safe_reply"},
         )
         self.assertTrue(repeat.json()["completed"])
-        attempts = self.repo.results[(self.player_id, 4)]["attempts"]
-        self.assertEqual(attempts, 1)
-        self.assertIn(4, self.client.get(f"/api/players/{self.player_id}/progress").json()["completed_mission_ids"])
+        self.assertEqual(self.mission4_attempts(), 1)
+        self.assertIn(4, self.progress()["completed_mission_ids"])
+
+        blocked = self.client.post(
+            f"/api/players/{self.player_id}/missions/5/attempts",
+            headers=self.headers,
+            json={"stage": "decision", "answers": "stop_report"},
+        )
+        self.assertEqual(blocked.status_code, 200)
+        self.assertTrue(blocked.json()["mission_completed"])
+
+    def test_mission_5_requires_mission_4(self):
+        response = self.client.post(
+            f"/api/players/{self.player_id}/missions/5/attempts",
+            headers=self.headers,
+            json={"stage": "decision", "answers": "stop_report"},
+        )
+        self.assertEqual(response.status_code, 409)
 
     def test_rejected_bodies_do_not_echo_a_draft(self):
         session = self.start()
         secret = "555-014-9821"
         response = self.client.post(
             f"/api/players/{self.player_id}/missions/4/hints",
+            headers=self.headers,
             json={
                 "session_id": session["session_id"],
                 "round_id": "phone",

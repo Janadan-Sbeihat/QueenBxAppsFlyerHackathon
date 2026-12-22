@@ -8,7 +8,7 @@ from datetime import datetime, timezone
 
 from fastapi import HTTPException
 
-from .db import get_supabase
+from .db import DatabaseNotConfigured, get_supabase
 from .mission4_logic import apply_resolve, hint_status
 
 
@@ -141,11 +141,16 @@ class MemoryRepository:
 
 
 class SupabaseRepository:
+    def __init__(self, client=None):
+        self._client = client
+
     def client(self):
+        if self._client is not None:
+            return self._client
         try:
             return get_supabase()
-        except RuntimeError as error:
-            raise HTTPException(status_code=503, detail=str(error)) from error
+        except DatabaseNotConfigured as error:
+            raise HTTPException(status_code=503, detail="Database is not configured") from error
 
     def create_player(self, nickname: str) -> dict:
         return self.client().table("players").insert({"nickname": nickname}).execute().data[0]
@@ -299,7 +304,12 @@ class SupabaseRepository:
 _memory_repository = MemoryRepository()
 
 
-def get_repository():
+def get_repository(client=None):
     if os.getenv("CYBER_ESCAPE_STORE") == "memory":
         return _memory_repository
-    return SupabaseRepository()
+    if client is None:
+        try:
+            client = get_supabase()
+        except DatabaseNotConfigured as error:
+            raise HTTPException(status_code=503, detail="Database is not configured") from error
+    return SupabaseRepository(client)

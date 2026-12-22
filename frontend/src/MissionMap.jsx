@@ -15,6 +15,7 @@ const missions = [
   { id: 4, title: 'Protect Your Privacy', icon: privacy, x: 69, y: 36, mobileX: 35 },
   { id: 5, title: 'Be a Cyber Hero!', icon: castle, x: 85, y: 22, mobileX: 63 },
 ]
+const playableMissionIds = [1, 2, 3, 4, 5]
 
 // Each segment belongs to its destination. Both routes start at Safi's platform.
 const segments = missions.map(({ id, x, y, mobileX }, index) => {
@@ -99,12 +100,13 @@ function MapHeader({ onBack, completed }) {
 
 export default function MissionMap({ onBack, onSelectMission, completedMissionIds = [], badgeNotice = null }) {
   const completed = new Set(completedMissionIds)
-  const nextMission = missions.find(({ id }) => !completed.has(id))
+  const nextMission = missions.find(({ id }) => playableMissionIds.includes(id) && !completed.has(id))
+  const completedAvailable = missions.filter(({ id }) => playableMissionIds.includes(id) && completed.has(id)).length
 
   return (
     <main className="mission-map">
       <MissionCity />
-      <MapHeader onBack={onBack} completed={completed.size} />
+      <MapHeader onBack={onBack} completed={completedAvailable} />
       {badgeNotice}
       <div className="mission-map-route">
         <svg className="mission-map-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">

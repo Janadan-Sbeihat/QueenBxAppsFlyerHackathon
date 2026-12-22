@@ -1,15 +1,35 @@
 const storageKey = 'cyber-escape.completedMissionIds'
+const scoreStorageKey = 'cyber-escape.missionScores'
 const playerKey = 'cyber-escape.player'
 const badgeNoticeKey = 'cyber-escape.badgeNoticeShown'
 
-// Local copy of progress, used when the backend is unreachable.
+export class SavedSessionRequiresConfirmation extends Error {
+  constructor(reason) {
+    super(reason === 'different-player'
+      ? 'A different player session is saved in this browser.'
+      : 'The previous player session could not be restored.')
+    this.name = 'SavedSessionRequiresConfirmation'
+    this.code = 'SAVED_SESSION_REQUIRES_CONFIRMATION'
+    this.reason = reason
+  }
+}
+
+export function requestErrorMessage(error, fallback) {
+  if (error?.kind === 'connection') {
+    return 'Connection to the game server failed. Your answer is still here. Check the connection, then retry.'
+  }
+  if (error?.status === 401) {
+    return 'The player session could not be verified. Return to the start screen to restore or replace it.'
+  }
+  return error?.message || fallback
+}
+
 export function loadCompletedMissionIds() {
   try {
     const saved = JSON.parse(localStorage.getItem(storageKey))
     if (!Array.isArray(saved)) return []
-    return [...new Set(saved.filter(id => Number.isInteger(id) && id >= 1 && id <= 5))]
+    return [...new Set(saved.filter((id) => Number.isInteger(id) && id >= 1 && id <= 5))]
   } catch {
-    // Missing access or malformed data should never block a new game.
     return []
   }
 }
@@ -18,45 +38,83 @@ export function saveCompletedMissionIds(ids) {
   try {
     localStorage.setItem(storageKey, JSON.stringify(ids))
   } catch {
-    // The app still tracks progress in memory if browser storage is unavailable.
+    // Progress remains available in memory if storage is disabled.
+  }
+}
+
+export function loadMissionScores() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(scoreStorageKey))
+    if (!saved || typeof saved !== 'object' || Array.isArray(saved)) return {}
+    return Object.fromEntries(Object.entries(saved).filter(([id, score]) => (
+      ['1', '2', '3', '4', '5'].includes(id) && Number.isInteger(score) && score >= 0
+    )))
+  } catch {
+    return {}
+  }
+}
+
+export function saveMissionScores(scores) {
+  try {
+    localStorage.setItem(scoreStorageKey, JSON.stringify(scores))
+  } catch {
+    // Progress remains available in memory if storage is disabled.
   }
 }
 
 function readShownBadgeNotices() {
   try {
     const saved = JSON.parse(localStorage.getItem(badgeNoticeKey))
-    return Array.isArray(saved) ? saved.filter(key => typeof key === 'string') : []
+    return Array.isArray(saved) ? saved.filter((key) => typeof key === 'string') : []
   } catch {
     return []
   }
 }
 
-// The reward notice is shown once for each player, on the return from their first Mission 2 clear.
-export function hasShownBadgeNotice(playerKey) {
-  return readShownBadgeNotices().includes(playerKey)
+export function hasShownBadgeNotice(playerKeyValue) {
+  return readShownBadgeNotices().includes(playerKeyValue)
 }
 
-export function markBadgeNoticeShown(playerKey) {
+export function markBadgeNoticeShown(playerKeyValue) {
   try {
     const shown = readShownBadgeNotices()
-    if (!shown.includes(playerKey)) shown.push(playerKey)
+    if (!shown.includes(playerKeyValue)) shown.push(playerKeyValue)
     localStorage.setItem(badgeNoticeKey, JSON.stringify(shown))
   } catch {
     // A missing write still lets this visit show the notice once in memory.
   }
 }
 
-async function request(path, { method = 'GET', body, timeoutMs, signal } = {}) {
+async function request(path, { method = 'GET', body, sessionToken, timeoutMs, signal } = {}) {
+  const headers = {}
+  if (body) headers['Content-Type'] = 'application/json'
+  if (sessionToken) headers.Authorization = `Bearer ${sessionToken}`
   const signals = [signal, timeoutMs ? AbortSignal.timeout(timeoutMs) : null].filter(Boolean)
-  const response = await fetch(`/api${path}`, {
-    method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
-    body: body ? JSON.stringify(body) : undefined,
-    signal: signals.length > 1 ? AbortSignal.any(signals) : signals[0],
-  })
+  let response
+  try {
+    response = await fetch(`/api${path}`, {
+      method,
+      headers,
+      body: body ? JSON.stringify(body) : undefined,
+      signal: signals.length > 1 ? AbortSignal.any(signals) : signals[0],
+    })
+  } catch (cause) {
+    const error = new Error('The game server could not be reached.')
+    error.kind = 'connection'
+    error.cause = cause
+    throw error
+  }
   if (!response.ok) {
-    const error = new Error(`${method} /api${path} failed with ${response.status}`)
+    let message = `${method} /api${path} failed with ${response.status}`
+    try {
+      const payload = await response.json()
+      if (typeof payload.detail === 'string') message = payload.detail
+    } catch {
+      // Keep the status-based message when the server doesn't return JSON.
+    }
+    const error = new Error(message)
     error.status = response.status
+    if (response.status >= 500) error.kind = 'connection'
     throw error
   }
   return response.json()
@@ -65,62 +123,83 @@ async function request(path, { method = 'GET', body, timeoutMs, signal } = {}) {
 function loadSavedPlayer() {
   try {
     const saved = JSON.parse(localStorage.getItem(playerKey))
-    return Number.isInteger(saved?.id) && typeof saved.nickname === 'string' ? saved : null
+    return Number.isInteger(saved?.id) && typeof saved.nickname === 'string' && typeof saved.sessionToken === 'string'
+      ? saved
+      : null
   } catch {
     return null
   }
 }
 
-// Resumes the player saved on this device when the nickname matches,
-// otherwise creates a new player. Throws if the backend is unreachable.
-export async function startPlayer(nickname) {
+function fromProgress(id, nickname, sessionToken, progress) {
+  return {
+    id,
+    nickname,
+    sessionToken,
+    completedMissionIds: progress.completed_mission_ids,
+    missionScores: progress.mission_scores,
+    totalScore: progress.total_score,
+  }
+}
+
+export async function startPlayer(nickname, { replaceInvalidSession = false } = {}) {
   const saved = loadSavedPlayer()
+  if (saved && saved.nickname !== nickname && !replaceInvalidSession) {
+    throw new SavedSessionRequiresConfirmation('different-player')
+  }
   if (saved?.nickname === nickname) {
     try {
-      const progress = await request(`/players/${saved.id}/progress`)
-      return { id: saved.id, completedMissionIds: progress.completed_mission_ids }
+      const progress = await request(`/players/${saved.id}/progress`, { sessionToken: saved.sessionToken })
+      return fromProgress(saved.id, nickname, saved.sessionToken, progress)
     } catch (error) {
-      if (error.status !== 404) throw error
-      // The saved player no longer exists (e.g. the database was reset).
+      if (error.status !== 401 && error.status !== 404) throw error
+      if (!replaceInvalidSession) throw new SavedSessionRequiresConfirmation('unavailable')
     }
   }
 
   const player = await request('/players', { method: 'POST', body: { nickname } })
   try {
-    localStorage.setItem(playerKey, JSON.stringify({ id: player.id, nickname: player.nickname }))
+    localStorage.setItem(playerKey, JSON.stringify({
+      id: player.id,
+      nickname: player.nickname,
+      sessionToken: player.session_token,
+    }))
   } catch {
-    // Without storage the player simply starts fresh next visit.
+    // The player can continue in memory if browser storage is disabled.
   }
-  return { id: player.id, completedMissionIds: [] }
+  return fromProgress(player.id, player.nickname, player.session_token, player)
 }
 
-export function recordMissionAttempt(playerId, missionId, correct) {
-  return request(`/players/${playerId}/missions/${missionId}`, {
+export function submitMissionAttempt(playerId, sessionToken, missionId, stage, answers) {
+  return request(`/players/${playerId}/missions/${missionId}/attempts`, {
     method: 'POST',
-    body: { correct },
+    sessionToken,
+    body: { stage, answers },
   })
 }
 
-export function loadPlayerProgress(playerId) {
-  return request(`/players/${playerId}/progress`)
+export function loadPlayerProgress(playerId, sessionToken) {
+  return request(`/players/${playerId}/progress`, { sessionToken })
 }
 
-export function startSocialHubSession(playerId) {
-  return request(`/players/${playerId}/missions/4/session`, { method: 'POST' })
+export function startSocialHubSession(playerId, sessionToken) {
+  return request(`/players/${playerId}/missions/4/session`, { method: 'POST', sessionToken })
 }
 
-export function requestSocialHubHint(playerId, event, timeoutMs, signal) {
+export function requestSocialHubHint(playerId, sessionToken, event, timeoutMs, signal) {
   return request(`/players/${playerId}/missions/4/hints`, {
     method: 'POST',
+    sessionToken,
     body: event,
     timeoutMs,
     signal,
   })
 }
 
-export function resolveSocialHubRound(playerId, roundId, sessionId) {
+export function resolveSocialHubRound(playerId, sessionToken, roundId, sessionId) {
   return request(`/players/${playerId}/missions/4/rounds/${roundId}/resolve`, {
     method: 'POST',
+    sessionToken,
     body: { session_id: sessionId, outcome: 'safe_reply' },
   })
 }

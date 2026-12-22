@@ -9,17 +9,22 @@ import Mission1 from './Mission1.jsx'
 import Mission2 from './Mission2.jsx'
 import Mission3 from './Mission3.jsx'
 import Mission4 from './Mission4.jsx'
+import Mission5 from './Mission5.jsx'
 import {
   hasShownBadgeNotice,
   loadCompletedMissionIds,
+  loadMissionScores,
   loadPlayerProgress,
   markBadgeNoticeShown,
-  recordMissionAttempt,
   saveCompletedMissionIds,
+  saveMissionScores,
+  submitMissionAttempt as postMissionAttempt,
+  requestErrorMessage,
+  SavedSessionRequiresConfirmation,
   startPlayer,
 } from './missionProgress.js'
 
-const missionScreens = { 1: Mission1, 2: Mission2, 3: Mission3, 4: Mission4 }
+const missionScreens = { 1: Mission1, 2: Mission2, 3: Mission3, 4: Mission4, 5: Mission5 }
 
 function IntroSkyline() {
   return (
@@ -46,16 +51,32 @@ function GameHeading() {
 }
 
 export default function App() {
+  const mission5TestRequested = import.meta.env.DEV && new URLSearchParams(window.location.search).get('mission5Test') === '1'
+  const [mission5TestMode, setMission5TestMode] = useState(mission5TestRequested)
   const [showNameScreen, setShowNameScreen] = useState(false)
   const [showMissionMap, setShowMissionMap] = useState(false)
   const [nickname, setNickname] = useState('')
   const [confirmed, setConfirmed] = useState(false)
   const [activeMission, setActiveMission] = useState(0)
   const [completedMissionIds, setCompletedMissionIds] = useState(loadCompletedMissionIds)
+  const [missionScores, setMissionScores] = useState(loadMissionScores)
+  const [totalScore, setTotalScore] = useState(() => Object.values(loadMissionScores()).reduce((total, score) => total + score, 0))
   const [playerId, setPlayerId] = useState(null)
+  const [sessionToken, setSessionToken] = useState(null)
   const [starting, setStarting] = useState(false)
+  const [startupError, setStartupError] = useState('')
+  const [restoreConfirmation, setRestoreConfirmation] = useState(false)
+  const [offlineMode, setOfflineMode] = useState(false)
   const [showBadgeNotice, setShowBadgeNotice] = useState(false)
   const mission2FirstClear = useRef(false)
+  const startupInProgress = useRef(false)
+
+  function exitMission5TestMode() {
+    const url = new URL(window.location.href)
+    url.searchParams.delete('mission5Test')
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`)
+    setMission5TestMode(false)
+  }
 
   const startButton = useRef(null)
   const infoDialog = useRef(null)
@@ -64,29 +85,53 @@ export default function App() {
   function returnToWelcome() {
     setConfirmed(false)
     setShowNameScreen(false)
+    setStartupError('')
+    setRestoreConfirmation(false)
     requestAnimationFrame(() => startButton.current?.focus())
   }
 
-  async function confirmName(event) {
-    event.preventDefault()
+  async function startOnlinePlayer(replaceInvalidSession = false) {
+    if (!playerName || startupInProgress.current) return
 
-    if (!playerName || starting) return
-
+    startupInProgress.current = true
     setStarting(true)
+    setStartupError('')
     try {
-      const player = await startPlayer(playerName)
+      const player = await startPlayer(playerName, { replaceInvalidSession })
       setPlayerId(player.id)
+      setSessionToken(player.sessionToken)
       setCompletedMissionIds(player.completedMissionIds)
+      setMissionScores(player.missionScores)
+      setTotalScore(player.totalScore)
+      setOfflineMode(false)
+      setRestoreConfirmation(false)
       saveCompletedMissionIds(player.completedMissionIds)
+      saveMissionScores(player.missionScores)
+      setConfirmed(true)
+      setShowNameScreen(false)
+      setShowMissionMap(true)
     } catch (error) {
-      // Keep playing offline with the progress saved in this browser.
-      console.warn('Backend unavailable, progress stays in this browser only.', error)
-      setPlayerId(null)
+      setStartupError(requestErrorMessage(error, 'Could not start the game. Please try again.'))
+      setRestoreConfirmation(error instanceof SavedSessionRequiresConfirmation)
     } finally {
+      startupInProgress.current = false
       setStarting(false)
     }
+  }
 
+  function confirmName(event) {
+    event.preventDefault()
+    startOnlinePlayer()
+  }
+
+  function continueOffline() {
+    setPlayerId(null)
+    setSessionToken(null)
+    setOfflineMode(true)
+    setStartupError('')
+    setRestoreConfirmation(false)
     setConfirmed(true)
+    setShowNameScreen(false)
     setShowMissionMap(true)
   }
 
@@ -110,44 +155,73 @@ export default function App() {
     setActiveMission(0)
   }
 
-  function applyCompletedIds(ids) {
-    const unique = [...new Set(ids.filter((id) => Number.isInteger(id) && id >= 1 && id <= 5))]
-    unique.sort((left, right) => left - right)
-    setCompletedMissionIds(unique)
-    saveCompletedMissionIds(unique)
+  function applyProgress(ids, scores, nextTotal) {
+    setCompletedMissionIds(ids)
+    setMissionScores(scores)
+    setTotalScore(nextTotal)
+    saveCompletedMissionIds(ids)
+    saveMissionScores(scores)
   }
 
-  function refreshSavedProgress(localIds) {
-    if (!playerId) return
-    loadPlayerProgress(playerId).then((progress) => {
-      applyCompletedIds([...(localIds || []), ...progress.completed_mission_ids])
+  function refreshSavedProgress() {
+    if (!playerId || !sessionToken) return
+    loadPlayerProgress(playerId, sessionToken).then((progress) => {
+      applyProgress(progress.completed_mission_ids, progress.mission_scores, progress.total_score)
     }).catch((error) => {
       console.warn('Could not refresh saved progress.', error)
     })
   }
 
-  function recordResult(correct, options = {}) {
-    if (playerId && !options.savedOnServer) {
-      recordMissionAttempt(playerId, activeMission, correct).catch((error) => {
-        console.warn('Could not save the mission result.', error)
-      })
+  function recordResult(correct, attemptResult = null) {
+    if (activeMission === 4) {
+      if (!correct) return
+      if (playerId && sessionToken) {
+        refreshSavedProgress()
+        return
+      }
+      if (completedMissionIds.includes(4)) return
+      const updated = [...completedMissionIds, 4]
+      const scores = { ...missionScores, 4: 0 }
+      applyProgress(updated, scores, Object.values(scores).reduce((total, score) => total + score, 0))
+      return
     }
 
-    if (!correct) return
+    if (playerId) return
+    if (!correct || completedMissionIds.includes(activeMission)) return
 
-    const updated = completedMissionIds.includes(activeMission)
-      ? completedMissionIds
-      : [...completedMissionIds, activeMission]
-    if (updated !== completedMissionIds) {
-      applyCompletedIds(updated)
-      if (activeMission === 2) mission2FirstClear.current = true
-    }
-    if (activeMission === 4) refreshSavedProgress(updated)
+    const updated = [...completedMissionIds, activeMission]
+    const missionScore = Number.isInteger(attemptResult?.mission_score) ? attemptResult.mission_score : 0
+    const scores = { ...missionScores, [activeMission]: missionScore }
+    applyProgress(updated, scores, Object.values(scores).reduce((total, score) => total + score, 0))
+
+    if (activeMission === 2) mission2FirstClear.current = true
+  }
+
+  function recordSuccess(attemptResult) {
+    recordResult(true, attemptResult)
+  }
+
+  async function submitAttempt(stage, answers) {
+    if (!playerId || !sessionToken) return null
+    const result = await postMissionAttempt(playerId, sessionToken, activeMission, stage, answers)
+    applyProgress(result.completed_mission_ids, result.mission_scores, result.total_score)
+    if (result.mission_completed && activeMission === 2) mission2FirstClear.current = true
+    return result
   }
 
   function selectMission(id) {
     if (missionScreens[id]) setActiveMission(id)
     else infoDialog.current.showModal()
+  }
+
+  if (mission5TestMode) {
+    return <Mission5
+      testMode
+      onBack={exitMission5TestMode}
+      onSuccess={() => {}}
+      completedMissionIds={[1, 2, 3, 4]}
+      totalScore={400}
+    />
   }
 
   function openBadgeNotice() {
@@ -182,12 +256,16 @@ export default function App() {
   if (ActiveMission) {
     return (
       <ActiveMission
-        onBack={returnToMissionMap}
+        onBack={activeMission === 2 ? returnFromMission2 : returnToMissionMap}
         onReturnToMap={returnFromMission2}
+        onSuccess={recordSuccess}
         onResult={recordResult}
+        onAttempt={submitAttempt}
         nickname={playerName}
         completedMissionIds={completedMissionIds}
         playerId={playerId}
+        sessionToken={sessionToken}
+        totalScore={totalScore}
       />
     )
   }
@@ -195,6 +273,10 @@ export default function App() {
   if (showMissionMap) {
     return (
       <div className="mission-map-shell">
+        {offlineMode && <aside className="backend-offline-banner" role="status">
+          <strong>Offline mode</strong>
+          <span>Progress is saved only in this browser and will not sync to the server.</span>
+        </aside>}
         <MissionMap
           onBack={() => setShowMissionMap(false)}
           completedMissionIds={completedMissionIds}
@@ -257,6 +339,12 @@ export default function App() {
                 </>
               )}
             </p>
+            {startupError && <aside className="backend-startup-error" role="alert">
+              {restoreConfirmation ? <>
+                <strong>{startupError}</strong>
+                <span>Starting a new player creates a fresh server profile and replaces the saved session on this browser only after creation succeeds. Any progress in the old session will no longer be available here.</span>
+              </> : <span>{startupError}</span>}
+            </aside>}
           </div>
 
           <div className="name-actions">
@@ -265,8 +353,13 @@ export default function App() {
               type="submit"
               disabled={!playerName || starting}
             >
-              Continue
+              {starting ? 'Starting...' : startupError ? 'Retry' : 'Continue'}
             </button>
+            {startupError && !starting && <div className="startup-recovery-actions">
+              {restoreConfirmation && <button className="game-button startup-secondary" type="button" onClick={() => startOnlinePlayer(true)}>Start a new player</button>}
+              <button className="game-button startup-secondary" type="button" onClick={continueOffline}>Continue offline</button>
+              {restoreConfirmation && <button className="startup-cancel" type="button" onClick={() => { setStartupError(''); setRestoreConfirmation(false) }}>Cancel</button>}
+            </div>}
           </div>
         </form>
       </main>

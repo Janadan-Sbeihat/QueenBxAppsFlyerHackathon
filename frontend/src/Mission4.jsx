@@ -50,6 +50,7 @@ export default function Mission4({
   nickname = '',
   completedMissionIds = [],
   playerId = null,
+  sessionToken = null,
 }) {
   const playerName = nickname.trim() || 'player'
   const completedCount = completedMissionIds.length
@@ -92,6 +93,7 @@ export default function Mission4({
     reviewRef.current = createLiveReview({
       requestHint: ({ roundId, summary, signal }) => loadSafiHint({
         playerId,
+        sessionToken,
         sessionId: sessionRef.current.sessionId,
         roundId,
         summary,
@@ -99,7 +101,7 @@ export default function Mission4({
       }),
     })
     return () => reviewRef.current?.reset()
-  }, [playerId])
+  }, [playerId, sessionToken])
 
   useEffect(() => {
     reviewRef.current?.reset()
@@ -111,9 +113,9 @@ export default function Mission4({
     async function boot() {
       const local = readLocal(playerId)
       let next = reconcileSession(null, local)
-      if (playerId) {
+      if (playerId && sessionToken) {
         try {
-          const server = await startSocialHubSession(playerId)
+          const server = await startSocialHubSession(playerId, sessionToken)
           if (!cancel) next = reconcileSession(server, local)
         } catch (error) {
           if (!cancel && error.status === 403 && !completedRef.current.includes(3)) {
@@ -129,7 +131,7 @@ export default function Mission4({
     return () => {
       cancel = true
     }
-  }, [playerId])
+  }, [playerId, sessionToken])
 
   useEffect(() => {
     if (!booted) return
@@ -252,9 +254,9 @@ export default function Mission4({
     let completed = false
     let nextRound = round === 'phone' ? 'school' : 'done'
 
-    if (playerId && current.sessionId) {
+    if (playerId && sessionToken && current.sessionId) {
       try {
-        const result = await resolveSocialHubRound(playerId, round, current.sessionId)
+        const result = await resolveSocialHubRound(playerId, sessionToken, round, current.sessionId)
         savedOnServer = true
         completed = Boolean(result.completed)
         nextRound = result.round_id === 'done' ? 'done' : result.round_id
