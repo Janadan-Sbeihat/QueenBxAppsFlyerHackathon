@@ -84,6 +84,7 @@ export default function SafiAvatar() {
     let active = true
 
     async function startVideo() {
+      window.dispatchEvent(new Event('safi-stop-speech'))
       try {
         await video.play()
       } catch {

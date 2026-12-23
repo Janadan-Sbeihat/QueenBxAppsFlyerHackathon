@@ -628,19 +628,75 @@ export default function App() {
 
         <dialog
           ref={infoDialog}
-          className="welcome-info-dialog"
+          className="welcome-info-dialog welcome-about-dialog"
           aria-labelledby="welcome-info-title"
+          onKeyDown={(event) => {
+            if (event.key === 'Escape') infoDialog.current?.close()
+          }}
         >
-          <h2 id="welcome-info-title">About Cyber Escape</h2>
-          <p>Solve puzzles and learn how to stay safe online.</p>
+          <div className="welcome-about-header">
+            <h2 id="welcome-info-title">About Cyber Escape</h2>
+            <form method="dialog">
+              <button className="welcome-about-close" type="submit" aria-label="Close">
+                ×
+              </button>
+            </form>
+          </div>
 
-          <h3>Meet Safi</h3>
-          <p>
-            I’m Safi, your robot guide! I’ll be with you on every mission
-            and help you make safe choices online.
-          </p>
+          <div className="welcome-about-body">
+            <section className="welcome-about-row">
+              <svg className="welcome-about-icon" aria-hidden="true" viewBox="0 0 24 24">
+                <path
+                  d="M12 2.4 4.6 5.3v6.2c0 5 3.2 8.5 7.4 10.1 4.2-1.6 7.4-5.1 7.4-10.1V5.3L12 2.4Z"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinejoin="round"
+                />
+                <path
+                  d="M8.4 12.1 10.8 14.5 15.8 9.4"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
+              <div>
+                <h3>The Game</h3>
+                <p>Play five missions to practice spotting scams, choosing stronger passwords, and keeping personal information private.</p>
+              </div>
+            </section>
 
-          <form method="dialog">
+            <section className="welcome-about-row">
+              <img
+                className="welcome-about-safi"
+                src={safiName}
+                alt=""
+                width="56"
+                height="56"
+              />
+              <div>
+                <h3>Meet Safi</h3>
+                <p>Safi is your robot guide. Tap Safi Hint when you’re stuck. He’ll give you a clue to help you decide what to do next.</p>
+              </div>
+            </section>
+
+            <section className="welcome-about-row">
+              <svg className="welcome-about-icon" aria-hidden="true" viewBox="0 0 24 24">
+                <rect x="3" y="3" width="8" height="8" rx="1.6" fill="currentColor" />
+                <rect x="13" y="3" width="8" height="5" rx="1.6" fill="currentColor" />
+                <rect x="13" y="10" width="8" height="11" rx="1.6" fill="currentColor" />
+                <rect x="3" y="13" width="8" height="8" rx="1.6" fill="currentColor" />
+              </svg>
+              <div>
+                <h3>For Teachers</h3>
+                <p>Create a class and share its join code. The Teacher Dashboard shows each student’s progress, how many students started and finished each mission, and how often they asked Safi for a hint. Student conversations stay private.</p>
+              </div>
+            </section>
+          </div>
+
+          <form method="dialog" className="welcome-about-actions">
             <button className="game-button">Got it!</button>
           </form>
         </dialog>
