@@ -13,7 +13,7 @@
 
 1. Create a Supabase project.
 2. In its SQL Editor, run `backend/supabase/schema.sql` for a new database.
-3. Run every SQL file in `backend/supabase/migrations/` in filename order: `0002_sessions_and_server_scoring.sql`, `0003_scoring_leaderboard_idempotency.sql`, `0004_mission4_sessions.sql`, `0005_mission4_scoring.sql`, then `0007_rate_limits.sql`. On a database that already has the original schema, run the migrations only. Do not re-run `0003_scoring_leaderboard_idempotency.sql` on a database that already applied it; that file truncates player data. `0006_mission4_score_backfill.sql` is a proposed data repair for completed Mission 4 rows saved with score 0; do not run it without review.
+3. Run every SQL file in `backend/supabase/migrations/` in filename order: `0002_sessions_and_server_scoring.sql`, `0003_scoring_leaderboard_idempotency.sql`, `0004_mission4_sessions.sql`, `0005_mission4_scoring.sql`, then `0008_rate_limits.sql`. On a database that already has the original schema, run the migrations only. Do not re-run `0003_scoring_leaderboard_idempotency.sql` on a database that already applied it; that file truncates player data. `0006_mission4_score_backfill.sql` is a proposed data repair for completed Mission 4 rows saved with score 0; do not run it without review.
 4. Copy `.env.example` to the repository root as `.env`, then set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from the project settings. The secret key is server-only and must never be placed in frontend code.
 
 The API stores only nickname, mission stage choices, completion, attempts, scores, Mission 4 chat round state, and a hash of each random session token. It does not store passwords, card details, or Mission 4 chat drafts.
@@ -127,6 +127,27 @@ Mission 4 hint requests carry a session id, round id, fictional context id, and 
 
 `POST /api/players/{id}/safi/hints` requires the bearer token. It accepts a mission id, challenge id, event id, and, for the password builder only, allowlisted game signals. The server looks up the fictional scenario from those IDs. The request does not include drafts, passwords, or card details, and it does not change scores or unlocks.
 
+### Chat with Safi
+
+`POST /api/players/{id}/safi/chat` requires the bearer token. It's a free-text chat in the child's language (Hebrew or English).
+
+```json
+{"message": "What is phishing?", "mission_id": 3, "history": [{"role": "user", "content": "hi"}, {"role": "assistant", "content": "Hi! How can I help?"}]}
+```
+
+```json
+{"available": true, "reply": "Phishing is when someone tries to trick you...", "notice": null, "sent_to_ai": true}
+```
+
+Each message passes these checks (`backend/app/pii.py`, `backend/app/safi_chat.py`):
+
+1. **Certain personal details are blocked before OpenAI**, using regex: email, Israeli phone numbers (local and +972), Israeli ID (with check digit), card numbers (Luhn), and explicitly shared passwords ("my password is…", "הסיסמה שלי היא…"). Safi answers with a fixed warning, `notice` is `personal_info` and `sent_to_ai` is `false`.
+2. **Words that look like passwords** (8+ characters with 2+ digits or a symbol) are replaced with `[POSSIBLE_PASSWORD]`, and Safi reminds the child not to share passwords (`notice: password_hidden`). Mission 2's example passwords are allowed.
+3. **OpenAI Moderation** checks the message. Self-harm sends the child to a trusted adult (`notice: trusted_adult`); other flags get a fixed reply (`notice: unsafe`).
+4. **The reply is checked too**, with moderation and the same personal-detail rules, before the child sees it.
+
+Only the last 6 history turns are sent, and they're rechecked on the server. Messages are never stored or logged. `SAFI_CHAT_TIMEOUT_SECONDS` (default `10`) sets the OpenAI timeout. The chat has its own rate limit, separate from hints.
+
 ### Status and errors
 
 - `GET /api/health`: checks configuration and Supabase connectivity.
@@ -135,7 +156,7 @@ Mission 4 hint requests carry a session id, round id, fictional context id, and 
 - `404`: unknown player or unavailable mission.
 - `409`: a previous mission or stage is incomplete.
 - `422`: invalid nickname, stage, answer shape, or Mission 4 event fields.
-- `429`: too many requests, with a `Retry-After` header. Player creation is limited per IP and overall. Safi hints (both endpoints share one budget, since both call OpenAI) are limited per player, per IP and overall. Limits live in `backend/app/rate_limit.py` and are counted in Supabase (`0007_rate_limits.sql`). If that migration hasn't run, the API logs a warning and skips the limits.
+- `429`: too many requests, with a `Retry-After` header. Player creation is limited per IP and overall. Safi hints (both endpoints share one budget, since both call OpenAI) are limited per player, per IP and overall. Limits live in `backend/app/rate_limit.py` and are counted in Supabase (`0008_rate_limits.sql`). If that migration hasn't run, the API logs a warning and skips the limits.
 - `502`: Supabase request failed.
 - `503`: Supabase environment is not configured.
 

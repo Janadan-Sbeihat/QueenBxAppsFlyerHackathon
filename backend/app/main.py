@@ -28,10 +28,13 @@ from .models import (
     PlayerSession,
     Progress,
     ResolveRound,
+    SafiChatRequest,
+    SafiChatResponse,
     SocialSession,
 )
 from . import rate_limit
 from .repository import get_repository as load_repository
+from .safi_chat import chat_reply
 from .safi_hints import generate_coach, generate_hint
 
 logger = logging.getLogger(__name__)
@@ -80,6 +83,9 @@ async def validation_error(request: Request, error: RequestValidationError):
         return JSONResponse(status_code=422, content={"detail": "Mission 4 only accepts structured event fields."})
     if request.url.path.endswith("/safi/hints"):
         return JSONResponse(status_code=422, content={"detail": "Safi only accepts a known mission, challenge, and event."})
+    if request.url.path.endswith("/safi/chat"):
+        # Don't echo the child's text back in error details.
+        return JSONResponse(status_code=422, content={"detail": "Messages to Safi must be 1 to 200 characters."})
     return await request_validation_exception_handler(request, error)
 
 
@@ -126,6 +132,14 @@ def limit_safi_hints(
     # Runs after authentication, so forged requests can't use up a real player's hints.
     # Both hint endpoints share one budget because both call OpenAI.
     rate_limit.enforce(client, request, "safi", rate_limit.SAFI_HINTS, rate_limit.SAFI_HINTS_MESSAGE, player["id"])
+
+
+def limit_safi_chat(
+    request: Request,
+    player: dict = Depends(authenticated_player),
+    client: Client = Depends(database),
+) -> None:
+    rate_limit.enforce(client, request, "chat", rate_limit.SAFI_CHAT, rate_limit.SAFI_CHAT_MESSAGE, player["id"])
 
 
 @app.get("/api/health")
@@ -301,6 +315,17 @@ def safi_coach_hint(event: CoachEvent, player: dict = Depends(authenticated_play
         hint["available"],
     )
     return hint
+
+
+@app.post(
+    "/api/players/{player_id}/safi/chat",
+    response_model=SafiChatResponse,
+    dependencies=[Depends(limit_safi_chat)],
+)
+def safi_chat(body: SafiChatRequest, player: dict = Depends(authenticated_player)):
+    """Free-text chat with Safi. Personal details are caught before OpenAI; nothing is stored."""
+    history = [turn.model_dump() for turn in body.history]
+    return chat_reply(body.message, history, body.mission_id, body.challenge_id)
 
 
 @app.post("/api/players/{player_id}/missions/4/rounds/{round_id}/resolve", response_model=SocialSession)

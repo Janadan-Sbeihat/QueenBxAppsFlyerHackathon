@@ -169,3 +169,35 @@ class ResolveRound(BaseModel):
     model_config = ConfigDict(extra="forbid")
     session_id: int = Field(ge=1)
     outcome: Literal["safe_reply"]
+
+
+class ChatTurn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=600, strict=True)
+
+
+class SafiChatRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    message: str = Field(min_length=1, max_length=200, strict=True)
+    mission_id: int | None = Field(default=None, ge=1, le=MISSION_COUNT)
+    challenge_id: str | None = Field(default=None, max_length=32)
+    # Earlier turns of the conversation; only the last few are sent on.
+    history: list[ChatTurn] = Field(default_factory=list, max_length=12)
+
+    @field_validator("message")
+    @classmethod
+    def not_blank(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Message is required")
+        return value
+
+
+class SafiChatResponse(BaseModel):
+    available: bool
+    reply: str
+    # personal_info: blocked before OpenAI. password_hidden: a possible password was hidden.
+    # unsafe: moderation stopped the message or reply. trusted_adult: the child may need help.
+    notice: Literal["personal_info", "password_hidden", "unsafe", "trusted_adult"] | None = None
+    sent_to_ai: bool

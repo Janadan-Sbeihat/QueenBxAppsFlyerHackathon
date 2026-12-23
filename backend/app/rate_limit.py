@@ -1,6 +1,6 @@
 """Request limits per IP, per player, and for the whole API.
 
-Counters live in Supabase (migration 0007) because Vercel functions don't share
+Counters live in Supabase (migration 0008) because Vercel functions don't share
 memory. IP addresses are hashed before they are stored.
 """
 
@@ -37,8 +37,16 @@ SAFI_HINTS = (
     Limit("global", 1500, 60 * 60),
 )
 
-PLAYER_CREATION_MESSAGE = "Lots of players are joining right now. Please wait a minute and try again."
+# Free-text chat with Safi: one OpenAI chat call plus two free moderation calls per message.
+SAFI_CHAT = (
+    Limit("player", 30, 10 * 60),
+    Limit("ip", 300, 10 * 60),
+    Limit("global", 2000, 60 * 60),
+)
+
+PLAYER_CREATION_MESSAGE ="Lots of players are joining right now. Please wait a minute and try again."
 SAFI_HINTS_MESSAGE = "Safi needs a short break. Try asking again in a few minutes."
+SAFI_CHAT_MESSAGE = "Safi needs a short break from chatting. Try again in a few minutes."
 
 
 def client_ip(request: Request) -> str:
@@ -83,7 +91,7 @@ def enforce(
             },
         ).execute().data
     except APIError as error:
-        # Fail open (e.g. before migration 0007 runs): a limiter outage must not stop the game.
+        # Fail open (e.g. before migration 0008 runs): a limiter outage must not stop the game.
         logger.warning("rate limit check skipped name=%s code=%s", name, error.code)
         return
 
