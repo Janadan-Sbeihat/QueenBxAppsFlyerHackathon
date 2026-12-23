@@ -560,33 +560,54 @@ export default function App() {
     <main>
       <section className="welcome-panel" aria-labelledby="game-title">
         <IntroSkyline />
-        <button
-          className="welcome-info"
-          type="button"
-          aria-label="About Cyber Escape"
-          aria-haspopup="dialog"
-          onClick={() => infoDialog.current.showModal()}
-        >
-          i
-        </button>
+        <div className="welcome-toolbar">
+          <a
+            className="welcome-teacher"
+            href="#/teacher"
+            aria-label="Teacher Dashboard"
+            onClick={(event) => {
+              event.preventDefault()
+              window.location.hash = '#/teacher'
+              setShowTeacher(true)
+            }}
+          >
+            <svg className="welcome-teacher-icon" aria-hidden="true" viewBox="0 0 24 24">
+              <rect x="3" y="3" width="8" height="8" rx="1.6" fill="currentColor" />
+              <rect x="13" y="3" width="8" height="5" rx="1.6" fill="currentColor" />
+              <rect x="13" y="10" width="8" height="11" rx="1.6" fill="currentColor" />
+              <rect x="3" y="13" width="8" height="8" rx="1.6" fill="currentColor" />
+            </svg>
+            <span className="welcome-teacher-full">Teacher Dashboard</span>
+            <span className="welcome-teacher-short" aria-hidden="true">For Teachers</span>
+          </a>
+          <button
+            className="welcome-info"
+            type="button"
+            aria-label="About Cyber Escape"
+            aria-haspopup="dialog"
+            onClick={() => infoDialog.current.showModal()}
+          >
+            i
+          </button>
+        </div>
 
         <GameHeading />
 
         <div className="welcome-stage">
-          <SafiAvatar />
+          <div className="welcome-safi">
+            <SafiAvatar />
+          </div>
         </div>
 
         <div className="welcome-actions">
           <button
             ref={startButton}
-            className="game-button"
+            className="game-button welcome-start"
             type="button"
             onClick={() => setShowNameScreen(true)}
           >
             Start Game
           </button>
-        </div>
-        <div className="welcome-secondary-actions">
           <button
             className="game-button welcome-join"
             type="button"
@@ -597,17 +618,6 @@ export default function App() {
           >
             Join a Class
           </button>
-          <a
-            className="welcome-teacher-link"
-            href="#/teacher"
-            onClick={(event) => {
-              event.preventDefault()
-              window.location.hash = '#/teacher'
-              setShowTeacher(true)
-            }}
-          >
-            Teacher Dashboard
-          </a>
         </div>
 
         <div className="welcome-partners" aria-label="QueenB and AppsFlyer">
