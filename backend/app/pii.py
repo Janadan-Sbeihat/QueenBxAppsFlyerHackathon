@@ -8,12 +8,20 @@ behind a marker so the conversation can go on.
 import re
 from dataclasses import dataclass
 
-from .evaluation import _PASSWORD_CASES
+from .evaluation import _PASSWORD_CASES, _PASSWORD_TILES
 
 PASSWORD_MARKER = "[POSSIBLE_PASSWORD]"
 
 # Example passwords shown in Mission 2 are game content, so children may discuss them.
 GAME_EXAMPLE_PASSWORDS = {password.lower() for password in _PASSWORD_CASES}
+
+# Mission 2's Password Architect builds passphrases only from these tiles ("River47!"),
+# so a word made only of tiles is the child's game answer, not a real password.
+_TILE = re.compile(
+    "|".join(re.escape(tile) for tile in sorted(_PASSWORD_TILES, key=len, reverse=True)),
+    re.IGNORECASE,
+)
+_TILE_PHRASE = re.compile(rf"(?:{_TILE.pattern}|[-_])+", re.IGNORECASE)
 
 _PROVIDERS = r"(?:gmail|walla|yahoo|hotmail|outlook|icloud|live|aol|proton(?:mail)?)"
 _EMAIL = re.compile(
@@ -59,6 +67,7 @@ _DESCRIPTIVE = {
 }
 
 _EDGE_PUNCTUATION = ".,!?;:\"'()[]{}<>«»“”‘’…"
+_QUOTES = "\"'()[]{}<>«»“”‘’"
 _SYMBOL = re.compile(r"[!@#$%^&*+=~|\\/<>?{}\[\]]")
 
 
@@ -114,13 +123,20 @@ def _shared_password(text: str) -> bool:
     for pattern in _PASSWORD_PHRASES:
         for match in pattern.finditer(text):
             value = match.group(1).strip(_EDGE_PUNCTUATION).lower()
-            if value and value not in _DESCRIPTIVE and value not in GAME_EXAMPLE_PASSWORDS:
+            if value and value not in _DESCRIPTIVE and not _is_game_content(value):
                 return True
     return False
 
 
+def _is_game_content(word: str) -> bool:
+    if word.lower() in GAME_EXAMPLE_PASSWORDS:
+        return True
+    # Two or more tiles: a single word like "tiger" could still be a real password.
+    return bool(_TILE_PHRASE.fullmatch(word)) and len(_TILE.findall(word)) >= 2
+
+
 def _looks_like_password(word: str) -> bool:
-    if len(word) < 8 or word.lower() in GAME_EXAMPLE_PASSWORDS or "://" in word:
+    if len(word) < 8 or _is_game_content(word) or "://" in word:
         return False
     has_letter = any(char.isalpha() for char in word)
     digit_count = sum(char.isdigit() for char in word)
@@ -133,8 +149,16 @@ def _hide_possible_passwords(text: str) -> tuple[str, bool]:
     parts = []
     for part in re.split(r"(\s+)", text):
         word = part.strip(_EDGE_PUNCTUATION)
-        if word and _looks_like_password(word):
-            parts.append(part.replace(word, PASSWORD_MARKER))
+        # A trailing ! or ? is sentence punctuation ("phishing?"), unless the word has a digit:
+        # then it may belong to the password ("Sunflower7!").
+        with_symbols = part.strip(_QUOTES).rstrip(".,;:…")
+        if _is_game_content(with_symbols) or _is_game_content(word):
+            parts.append(part)
+            continue
+        candidates = (with_symbols, word) if any(char.isdigit() for char in word) else (word,)
+        target = next((value for value in candidates if value and _looks_like_password(value)), None)
+        if target:
+            parts.append(part.replace(target, PASSWORD_MARKER))
             hidden = True
         else:
             parts.append(part)

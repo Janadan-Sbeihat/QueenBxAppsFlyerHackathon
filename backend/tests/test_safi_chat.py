@@ -14,7 +14,8 @@ class FakeOpenAI:
     """Stands in for OpenAI and records every request it would have received."""
 
     def __init__(self):
-        self.reply = "Great question! Look closely at where the link really goes."
+        self.reply = "Great question! Think about who could see this message."
+        self.replies = []  # replies returned in order before falling back to self.reply
         self.flags = {}  # substring -> moderation categories
         self.fail = False
         self.calls = []
@@ -26,7 +27,8 @@ class FakeOpenAI:
         if url == safi_chat.MODERATION_URL:
             categories = next((cats for text, cats in self.flags.items() if text in payload["input"]), [])
             return {"results": [{"flagged": bool(categories), "categories": {name: True for name in categories}}]}
-        return {"choices": [{"message": {"content": self.reply}}]}
+        reply = self.replies.pop(0) if self.replies else self.reply
+        return {"choices": [{"message": {"content": reply}}]}
 
     @property
     def sent_text(self):
@@ -72,6 +74,71 @@ def test_answers_a_normal_question(chat):
     }
     system_prompts = [m["content"] for m in openai.chat_calls[0]["messages"] if m["role"] == "system"]
     assert "Scam Zone" in system_prompts[1]
+
+
+def test_mission_facts_let_safi_check_the_childs_choices(chat):
+    send, openai, _client, _player = chat
+    send("I chose the name and the hobby, what did I get wrong?", mission_id=1)
+
+    notes = openai.chat_calls[0]["messages"][1]["content"]
+    assert "Mission facts" in notes
+    assert "Fine to share: the hobby" in notes
+    assert "never name a correct item" in openai.chat_calls[0]["messages"][0]["content"]
+
+
+def test_reply_that_names_an_answer_is_rewritten(chat):
+    send, openai, _client, _player = chat
+    openai.replies = [
+        "Good catch on the name! Also look at his school and daily routine.",
+        "Good catch on the name! What else could tell a stranger where Alex is during the day?",
+    ]
+    body = send("I chose the name, what did I miss?", mission_id=1).json()
+
+    assert body["reply"] == "Good catch on the name! What else could tell a stranger where Alex is during the day?"
+    assert len(openai.chat_calls) == 2
+    assert "named an answer" in openai.chat_calls[1]["messages"][-1]["content"]
+
+
+def test_reply_that_keeps_naming_answers_is_replaced(chat):
+    send, openai, _client, _player = chat
+    openai.reply = "The safe steps are to change the password and turn on two-factor."
+    body = send("מה הצעדים הבטוחים?", mission_id=2).json()
+
+    assert body["reply"] == safi_chat.REPLIES["no_answer"]["he"]
+    assert len(openai.chat_calls) == 2
+
+
+def test_safi_may_discuss_answers_the_child_mentioned(chat):
+    send, openai, _client, _player = chat
+    openai.reply = "Yes, the school and the address are risky to share. Great job!"
+    body = send("I chose the school and the address, is that right?", mission_id=1).json()
+
+    assert body["reply"] == openai.reply
+    assert len(openai.chat_calls) == 1
+
+
+@pytest.mark.parametrize("reply, child, mission, revealed", [
+    ("Look at his daily routine", "what did I miss?", 1, True),
+    ("תחשבו על השגרה של אלכס", "מה פספסתי?", 1, True),
+    ("Check if the website address is different", "help", 3, True),
+    ("Open My Profile from the game menu", "what should I do?", 3, True),
+    ("Try turning on two-factor authentication", "hint please", 2, True),
+    ("You were right about the website address!", "I chose the website address", 3, False),
+    ("Think about who could see this post", "what did I miss?", 1, False),
+    ("Never share your school name", "what is phishing?", None, False),
+])
+def test_reveals_answer(reply, child, mission, revealed):
+    assert safi_chat.reveals_answer(reply, child, mission) is revealed
+
+
+def test_hebrew_style_note_is_only_added_for_hebrew(chat):
+    send, openai, _client, _player = chat
+    send("מה הטעויות שלי?", mission_id=1)
+    send("what are my mistakes?", mission_id=1)
+
+    hebrew_notes, english_notes = (call["messages"][1]["content"] for call in openai.chat_calls)
+    assert "gender-neutral plural" in hebrew_notes
+    assert "אתם" not in english_notes
 
 
 @pytest.mark.parametrize("message", [

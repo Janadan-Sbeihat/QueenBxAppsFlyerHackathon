@@ -72,6 +72,8 @@ def test_lets_ordinary_messages_through(text):
     ("is luna2015 strong?", "luna2015"),
     ("האם Tiger#Jump זו סיסמה טובה?", "Tiger#Jump"),
     ("I use minecraft2024 everywhere", "minecraft2024"),
+    # The trailing "!" belongs to the password: "Sunflower7" alone wouldn't look like one.
+    ("is Sunflower7! strong?", "Sunflower7!"),
 ])
 def test_hides_words_that_look_like_passwords(text, hidden_word):
     result = check(text)
@@ -87,6 +89,10 @@ def test_hides_words_that_look_like_passwords(text, hidden_word):
     "is password2026 weak?",
     "what about mission2",
     "that is a well-known trick",
+    # Passphrases built only from Mission 2's tiles are game answers, not real passwords.
+    "Why is my password not strong enough? I used River47!",
+    "is RiverTigerCloudRocket47# long enough?",
+    "my password is River-Planet-82!",
 ])
 def test_keeps_game_examples_and_normal_words(text):
     result = check(text)
