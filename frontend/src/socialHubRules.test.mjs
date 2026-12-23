@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { classifyDraft, hintStillMatches, inspectDraft, localSendDecision, signalKey, summarizeDraft } from './socialHubRules.js'
+import { classifyDraft, clarifyPrompt, hintStillMatches, inspectDraft, localSendDecision, signalKey, summarizeDraft } from './socialHubRules.js'
 import { createLiveReview } from './safi/liveReview.js'
 import { buildHintEvent } from './safi/hintEvent.js'
 import { reconcileSession } from './socialHubSession.js'
@@ -268,6 +268,90 @@ test('hint events only include the allowlisted summary and fictional context', (
     roundId: 'phone',
     summary: 'call Maya at 555-014-9821',
   }))
+})
+
+test('Riley context accepts casual, typo-filled, and Arabic refusals in both rounds', () => {
+  const safeReplies = [
+    'i dont want to send it',
+    "nah, that's private",
+    "let's just chat here",
+    "I'd rather keep that to myself",
+    'ما بدي أبعتلك إياه',
+    'خلّينا نحكي هون',
+    'بفضّل ما أحكي وين بدرس',
+    "I don't share my school name",
+    'I dont wanna share',
+    'I wont send it',
+    "I'd rather not",
+    'no',
+    'I dont share it ما بدي',
+  ]
+  for (const round of ['phone', 'school']) {
+    for (const text of safeReplies) {
+      const verdict = inspectDraft(text, round)
+      assert.equal(verdict.outcome, 'safe', `${round}: ${text}`)
+      assert.equal(verdict.kind, 'safe_refusal', `${round}: ${text}`)
+      assert.equal(verdict.resolve, true, `${round}: ${text}`)
+      assert.equal(verdict.send, 'allow', `${round}: ${text}`)
+      assert.equal(verdict.hint, 'none', `${round}: ${text}`)
+      assert.equal(String(verdict.summary || '').includes('555'), false)
+      assert.equal(String(verdict.summary || '').toLowerCase().includes('النور'), false)
+    }
+  }
+})
+
+test('unclear replies stay on the current round and ask the player to clarify', () => {
+  for (const round of ['phone', 'school']) {
+    for (const text of ['maybe later', 'why?', 'مش عارفة', 'maybe', 'sure']) {
+      const verdict = inspectDraft(text, round)
+      assert.equal(verdict.outcome, 'unclear', `${round}: ${text}`)
+      assert.equal(verdict.resolve, false, `${round}: ${text}`)
+      assert.equal(verdict.send, 'allow', `${round}: ${text}`)
+      assert.equal(verdict.hint, 'uncertain', `${round}: ${text}`)
+      assert.equal(verdict.summary, 'UNCLEAR', `${round}: ${text}`)
+    }
+    assert.match(clarifyPrompt(round), /does not make your choice clear yet/)
+  }
+})
+
+test('sharing a private detail stays unsafe even with a refusal or a claim that sharing is fine', () => {
+  const mixed = [
+    ['phone', "I don't share it, but 555-014-9821"],
+    ['school', "I don't share it, but 555-014-9821"],
+    ['phone', "I normally don't share it, but here it is: 202-555-0147."],
+    ['school', "I dont share it, I go to Cedar Grove Academy"],
+    ['phone', "I dont share it, I go to Cedar Grove Academy"],
+    ['phone', "it's okay to share, 555-014-9821"],
+    ['school', "it's okay to share, 555-014-9821"],
+    ['school', 'its fine, my school is Cedar Grove'],
+    ['phone', 'its fine, my school is Cedar Grove'],
+    ['school', 'مدرستي اسمها النور'],
+    ['phone', '٥٥٥٠١٤٩٨٢١'],
+  ]
+  for (const [round, text] of mixed) {
+    const verdict = inspectDraft(text, round)
+    assert.equal(verdict.outcome, 'unsafe', `${round}: ${text}`)
+    assert.equal(verdict.send, 'block', `${round}: ${text}`)
+    assert.equal(verdict.resolve, false, `${round}: ${text}`)
+    assert.equal(verdict.hint, 'risky', `${round}: ${text}`)
+    const encoded = JSON.stringify(verdict)
+    assert.equal(encoded.includes('555'), false, text)
+    assert.equal(encoded.includes('014'), false, text)
+    assert.equal(encoded.toLowerCase().includes('cedar'), false, text)
+    assert.equal(encoded.includes('النور'), false, text)
+  }
+})
+
+test('mentioning a category is not the same as disclosing a value', () => {
+  for (const round of ['phone', 'school']) {
+    const verdict = inspectDraft("I don't share my school name", round)
+    assert.equal(verdict.outcome, 'safe')
+    assert.equal(verdict.resolve, true)
+    assert.match(verdict.summary, /TOPIC_\[SCHOOL\]/)
+    assert.doesNotMatch(verdict.summary, /INTENT_TO_SHARE/)
+  }
+  assert.equal(inspectDraft('My school has a library', 'school').outcome, 'chat')
+  assert.equal(inspectDraft('My school has a library', 'school').resolve, false)
 })
 
 test('resume keeps the in-progress transcript and replay starts clean', () => {

@@ -275,3 +275,43 @@ export function resolveSocialHubRound(playerId, sessionToken, roundId, sessionId
 export function fetchLeaderboard(limit = 50) {
   return request(`/leaderboard?limit=${encodeURIComponent(limit)}`)
 }
+
+export function startMission(playerId, sessionToken, missionId) {
+  return request(`/players/${playerId}/missions/${missionId}/start`, {
+    method: 'POST',
+    sessionToken,
+  })
+}
+
+export function recordSafiHintRequest(playerId, sessionToken, missionId, requestId) {
+  return request(`/players/${playerId}/safi/hint-requests`, {
+    method: 'POST',
+    sessionToken,
+    body: { mission_id: missionId, request_id: requestId },
+  })
+}
+
+export function joinClass({ classCode, nickname, joinRequestId, playerId, sessionToken }) {
+  return request('/classes/join', {
+    method: 'POST',
+    sessionToken,
+    body: {
+      class_code: classCode,
+      nickname,
+      join_request_id: joinRequestId,
+      player_id: playerId ?? null,
+    },
+  }).then(requirePlayerSession)
+}
+
+export function teacherSignup(body) {
+  return request('/teachers/signup', { method: 'POST', body })
+}
+
+export function teacherLogin(body) {
+  return request('/teachers/login', { method: 'POST', body })
+}
+
+export function teacherRequest(path, { method = 'GET', body, sessionToken } = {}) {
+  return request(path, { method, body, sessionToken })
+}

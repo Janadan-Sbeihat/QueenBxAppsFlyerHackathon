@@ -1,3 +1,8 @@
+.mission4-hint {
+  display: block;
+  margin: 8px auto 0;
+}
+
 .mission4-screen {
   position: fixed;
   top: 0;
@@ -243,6 +248,12 @@
   flex: none;
   color: #ffe7ea;
   background: #4a2030;
+}
+
+.mission4-notice.clarify {
+  color: #e8f4ff;
+  background: #1a315f;
+  border: 1px solid #8aa7fa66;
 }
 
 .mission4-availability {

@@ -16,6 +16,66 @@ class Player(BaseModel):
     created_at: datetime
 
 
+class TeacherSignup(BaseModel):
+    email: str = Field(min_length=3, max_length=120, strict=True)
+    display_name: str = Field(min_length=1, max_length=40, strict=True)
+    password: str = Field(min_length=8, max_length=72, strict=True)
+
+    @field_validator("email")
+    @classmethod
+    def clean_email(cls, value: str) -> str:
+        value = value.strip().lower()
+        if "@" not in value or "." not in value.split("@")[-1]:
+            raise ValueError("Enter a valid email address")
+        return value
+
+    @field_validator("display_name")
+    @classmethod
+    def clean_display_name(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Display name is required")
+        return value
+
+
+class TeacherLogin(BaseModel):
+    email: str = Field(min_length=3, max_length=120, strict=True)
+    password: str = Field(min_length=1, max_length=72, strict=True)
+
+
+class ClassCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=60, strict=True)
+
+    @field_validator("title")
+    @classmethod
+    def strip_title(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Class title is required")
+        return value
+
+
+class ClassJoin(BaseModel):
+    class_code: str = Field(min_length=1, max_length=32, strict=True)
+    nickname: str = Field(min_length=1, max_length=20, strict=True)
+    join_request_id: UUID
+    player_id: int | None = Field(default=None, ge=1)
+
+    @field_validator("nickname")
+    @classmethod
+    def strip_join_nickname(cls, value: str) -> str:
+        value = value.strip()
+        if not value:
+            raise ValueError("Nickname is required")
+        return value
+
+
+class HintRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mission_id: int = Field(ge=1, le=5)
+    request_id: UUID
+
+
 class PlayerCreate(BaseModel):
     nickname: str = Field(min_length=1, max_length=20, strict=True)
 
