@@ -1,5 +1,6 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import MissionHeader from './MissionHeader.jsx'
+import MissionCompleteDialog, { starsForMissionScore } from './MissionCompleteDialog.jsx'
 import envelope from './assets/mission-map/phishing.svg'
 import { requestErrorMessage } from './missionProgress.js'
 import { scoreForFailedAttempts } from './missionRules.js'
@@ -141,6 +142,7 @@ export default function Mission3({
   const [inspectFailures, setInspectFailures] = useState(0)
   const [decisionFailures, setDecisionFailures] = useState(0)
   const [savedMissionScore, setSavedMissionScore] = useState(null)
+  const dialogRef = useRef(null)
   const inspectScore = scoreForFailedAttempts(inspectFailures)
   const decisionScore = scoreForFailedAttempts(decisionFailures)
   const missionScore = Number.isInteger(savedMissionScore)
@@ -230,6 +232,11 @@ export default function Mission3({
   function retryAction() {
     setActionChecked(false)
     setChoice('')
+  }
+
+  function continueToMap() {
+    if (dialogRef.current?.open) dialogRef.current.close()
+    onBack?.()
   }
 
   return (
@@ -364,8 +371,8 @@ export default function Mission3({
 
             <div className="mission3-check-wrap">
               {complete ? (
-                <button className="mission3-check" type="button" onClick={onBack}>
-                  Mission Complete · {missionScore} points · Back to Mission Map
+                <button className="mission3-check" type="button" onClick={continueToMap}>
+                  Back to Mission Map
                 </button>
               ) : step === 1 ? (
                 inspectChecked && !inspectResult.ok ? (
@@ -401,6 +408,14 @@ export default function Mission3({
           </section>
         </div>
       </div>
+      <MissionCompleteDialog
+        dialogRef={dialogRef}
+        open={complete}
+        missionName="Spot Online Tricks"
+        score={missionScore}
+        stars={starsForMissionScore(3, missionScore)}
+        onContinue={continueToMap}
+      />
     </main>
   )
 }

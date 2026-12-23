@@ -74,6 +74,22 @@
   text-shadow: 0 2px 3px #040c40;
 }
 
+.mission-map-empty {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: max(18svh, 92px);
+  transform: translateX(-50%);
+  width: min(520px, calc(100% - 28px));
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid #78dcff;
+  border-radius: 14px;
+  background: #101d58ed;
+  color: #f0f5ff;
+  text-align: center;
+}
+
 .mission-map-progress {
   justify-self: end;
   display: grid;

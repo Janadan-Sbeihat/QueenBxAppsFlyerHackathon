@@ -1,12 +1,11 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import MissionHeader from './MissionHeader.jsx'
+import MissionCompleteDialog, { starsForMissionScore } from './MissionCompleteDialog.jsx'
 import passwordIcon from './assets/mission-map/password.svg'
-import safiAvatar from './assets/mission-map/safi-mission-map.png'
 import { requestErrorMessage } from './missionProgress.js'
 import { scoreForFailedAttempts } from './missionRules.js'
 import { evaluatePassword } from './passwordEvaluation.js'
 import SafiCoach from './safi/SafiCoach.jsx'
-import SafiChatButton from './safi/SafiChatButton.jsx'
 import { buildPasswordSignals } from './safi/coachEvent.js'
 import { useSafiCoach } from './safi/useSafiCoach.js'
 import './MissionScreens.css'
@@ -248,34 +247,13 @@ function SecureAccount({ onComplete, onPoints, onDecisions, onHint, onAttempt, p
   </section>
 }
 
-function Completion({ score, decisions, hints, onBack, completedMissionIds }) {
-  const stars = score >= 270 ? 3 : score >= 195 ? 2 : 1
-  return <section className="mission-screen-content vault-content vault-completion" aria-labelledby="vault-complete-title">
-    <MissionHeader
-      missionId={2}
-      completedMissionIds={completedMissionIds}
-      onBack={onBack}
-      icon={<img className="mission-header-icon" src={passwordIcon} alt="" />}
-      title="Password Vault Secured!"
-      titleId="vault-complete-title"
-    />
-    <SafiChatButton><img src={safiAvatar} alt="Safi, your robot guide" /></SafiChatButton>
-    <p className="vault-completion-score">{score} points · {'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</p>
-    <div className="mission-feedback"><strong>{decisions} correct decisions · {hints} hints used</strong><span>Use long, unique passwords. Avoid predictable patterns and personal information. Turn on two-factor authentication, keep recovery details safe, and never share passwords.</span></div>
-    <SafiMessage>You protected Alex’s account with smart choices. Nice work, Cyber Hero!</SafiMessage>
-    <div className="mission-actions"><button className="mission-next" type="button" onClick={onBack}>Continue to Mission Map</button></div>
-  </section>
-}
-
-function SafiMessage({ children }) {
-  return <div className="vault-safi"><SafiChatButton bubble={false}><img src={safiAvatar} alt="" /></SafiChatButton><p>{children}</p></div>
-}
-
 export default function Mission2({ onBack, onSuccess, onAttempt, completedMissionIds = [], missionScores = {}, playerId = null, sessionToken = null }) {
   const [stage, setStage] = useState(0)
   const [score, setScore] = useState(0)
   const [decisions, setDecisions] = useState(0)
   const [hints, setHints] = useState(0)
+  const [completed, setCompleted] = useState(false)
+  const dialogRef = useRef(null)
   const points = (value) => setScore((current) => current + value)
   const addDecisions = (count) => setDecisions((current) => current + count)
   const addHint = () => setHints((current) => current + 1)
@@ -285,7 +263,12 @@ export default function Mission2({ onBack, onSuccess, onAttempt, completedMissio
     const finalScore = completedMissionIds.includes(2) ? (missionScores[2] ?? 0) : (attemptResult?.mission_score ?? score)
     setScore(finalScore)
     onSuccess?.({ mission_score: finalScore })
-    advance()
+    setCompleted(true)
+  }
+
+  function continueToMap() {
+    if (dialogRef.current?.open) dialogRef.current.close()
+    onBack?.()
   }
 
   return <main className="mission-screen vault-screen">
@@ -293,7 +276,16 @@ export default function Mission2({ onBack, onSuccess, onAttempt, completedMissio
       {stage === 0 && <Detective onContinue={advance} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} playerId={playerId} sessionToken={sessionToken} completedMissionIds={completedMissionIds} onBack={onBack} />}
       {stage === 1 && <PasswordArchitect onContinue={advance} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} playerId={playerId} sessionToken={sessionToken} completedMissionIds={completedMissionIds} onBack={onBack} />}
       {stage === 2 && <SecureAccount onComplete={complete} onPoints={points} onDecisions={addDecisions} onHint={addHint} onAttempt={onAttempt} playerId={playerId} sessionToken={sessionToken} completedMissionIds={completedMissionIds} onBack={onBack} />}
-      {stage === 3 && <Completion score={score} decisions={decisions} hints={hints} onBack={onBack} completedMissionIds={completedMissionIds} />}
     </div>
+    <MissionCompleteDialog
+      dialogRef={dialogRef}
+      open={completed}
+      missionName="Create Strong Passwords"
+      score={score}
+      stars={starsForMissionScore(2, score)}
+      onContinue={continueToMap}
+    >
+      <p className="mission-completion-safi-message">{decisions} correct decisions · {hints} hints used. Use long, unique passwords, turn on two-factor authentication, and never share passwords.</p>
+    </MissionCompleteDialog>
   </main>
 }

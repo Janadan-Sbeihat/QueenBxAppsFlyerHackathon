@@ -7,9 +7,9 @@ const STATUS_COLORS = {
 export function StatusDonut({ status }) {
   const total = status?.denominator || 0
   const slices = [
-    { key: 'not_started', label: 'Not started', value: status?.not_started || 0 },
-    { key: 'in_progress', label: 'In progress', value: status?.in_progress || 0 },
-    { key: 'completed', label: 'Completed all five missions', value: status?.completed || 0 },
+    { key: 'not_started', label: 'Not started', value: status.not_started },
+    { key: 'in_progress', label: 'In progress', value: status.in_progress },
+    { key: 'completed', label: 'Completed all five missions', value: status.completed },
   ]
   if (!total) {
     return (

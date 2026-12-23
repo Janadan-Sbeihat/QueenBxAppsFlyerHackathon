@@ -112,7 +112,7 @@ function MissionLock() {
   )
 }
 
-function MapHeader({ onBack, completed }) {
+function MapHeader({ onBack, completed, progressReady = true }) {
   return (
     <header className="mission-map-header">
       <BackButton onBack={onBack} />
@@ -145,14 +145,20 @@ function MapHeader({ onBack, completed }) {
           <path d="M21 3l6 12 13 2-10 9 2 13-11-6-11 6 2-13-10-9 13-2z"
             fill="url(#map-star)" stroke="#fff097" strokeWidth="2" strokeLinejoin="round" />
         </svg>
-        <strong>{completed} / {missions.length}</strong>
-        <progress aria-label="Missions completed" value={completed} max={missions.length} />
+        <strong>{progressReady ? `${completed} / ${missions.length}` : '…'}</strong>
+        <progress aria-label="Missions completed" value={progressReady ? completed : 0} max={missions.length} />
       </div>
     </header>
   )
 }
 
-export default function MissionMap({ onBack, onSelectMission, completedMissionIds = [], badgeNotice = null }) {
+export default function MissionMap({
+  onBack,
+  onSelectMission,
+  completedMissionIds = [],
+  badgeNotice = null,
+  progressReady = true,
+}) {
   const completed = new Set(completedMissionIds)
   const nextMission = missions.find(({ id }) => playableMissionIds.includes(id) && !completed.has(id))
   const completedAvailable = missions.filter(({ id }) => playableMissionIds.includes(id) && completed.has(id)).length
@@ -166,7 +172,10 @@ export default function MissionMap({ onBack, onSelectMission, completedMissionId
   return (
     <main ref={mapRef} className="mission-map">
       <MissionCity />
-      <MapHeader onBack={onBack} completed={completedAvailable} />
+      <MapHeader onBack={onBack} completed={completedAvailable} progressReady={progressReady} />
+      {progressReady && completedAvailable === 0 && (
+        <p className="mission-map-empty" role="status">No saved mission progress yet. Start Mission 1 when you are ready.</p>
+      )}
       {badgeNotice}
       <div className="mission-map-route">
         <svg className="mission-map-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
@@ -195,9 +204,9 @@ export default function MissionMap({ onBack, onSelectMission, completedMissionId
         </div>
         <ol className="mission-map-list">
           {missions.map(({ id, title, icon, x, y, mobileX }, index) => {
-            const done = completed.has(id)
-            const current = id === nextMission?.id
-            const locked = !done && !current
+            const done = progressReady && completed.has(id)
+            const current = progressReady && id === nextMission?.id
+            const locked = !progressReady || (!done && !current)
             return (
               <li key={id} style={{
                 '--x': `${x}%`, '--y': `${y}%`,

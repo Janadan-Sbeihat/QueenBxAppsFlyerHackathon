@@ -1,10 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import MissionHeader from './MissionHeader.jsx'
-import safiAvatar from './assets/mission-map/safi-mission-map.png'
+import MissionCompleteDialog, { starsForMissionScore } from './MissionCompleteDialog.jsx'
 import { requestErrorMessage } from './missionProgress.js'
 import { scoreForFailedAttempts } from './missionRules.js'
 import SafiCoach from './safi/SafiCoach.jsx'
-import SafiChatButton from './safi/SafiChatButton.jsx'
 import { useSafiCoach } from './safi/useSafiCoach.js'
 import './MissionScreens.css'
 import './Mission1.css'
@@ -33,23 +32,6 @@ function DetailChoice({ detail, selected, checked, onToggle }) {
   >{detail.text}</button>
 }
 
-function CompletionDialog({ dialogRef, score, onContinue }) {
-  const stars = score >= 100 ? 3 : score >= 85 ? 2 : 1
-  return <dialog
-    ref={dialogRef}
-    className="welcome-info-dialog mission-completion-dialog"
-    aria-labelledby="mission-complete-title"
-    onCancel={(event) => event.preventDefault()}
-  >
-    <SafiChatButton><img className="mission-completion-safi" src={safiAvatar} alt="Safi, your robot guide" /></SafiChatButton>
-    <h2 id="mission-complete-title">MISSION COMPLETED!</h2>
-    <p className="mission-completion-score">{score} points <span aria-label={`${stars} stars earned`}>{'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</span></p>
-    <p>Names, school and home details, routines, and clues in photos can help strangers learn who you are or where to find you. Once shared, a post can leave a digital footprint that is hard to take back.</p>
-    <p className="mission-completion-safi-message">Safi: Excellent detective work! You checked what every clue could reveal.</p>
-    <button className="game-button mission-completion-continue" type="button" onClick={onContinue} autoFocus>CONTINUE</button>
-  </dialog>
-}
-
 export default function Mission1({ onBack, onSuccess, onAttempt, completedMissionIds = [], missionScores = {}, playerId = null, sessionToken = null }) {
   const [selected, setSelected] = useState([])
   const [attempt, setAttempt] = useState(0)
@@ -64,11 +46,6 @@ export default function Mission1({ onBack, onSuccess, onAttempt, completedMissio
   const correctCount = details.filter((detail) => selected.includes(detail.id) === detail.unsafe).length
   const missed = details.filter((detail) => detail.unsafe && !selected.includes(detail.id))
   const overselected = details.filter((detail) => !detail.unsafe && selected.includes(detail.id))
-
-  useEffect(() => {
-    const dialog = dialogRef.current
-    if (completed && dialog && !dialog.open) dialog.showModal()
-  }, [completed])
 
   function toggle(id) {
     if (checked) return
@@ -166,6 +143,16 @@ export default function Mission1({ onBack, onSuccess, onAttempt, completedMissio
         {(missed.length > 0 || overselected.length > 0) && <span>Review the highlighted choices, then try again. Safi knows you can do it!</span>}
       </aside>}
     </section>
-    <CompletionDialog dialogRef={dialogRef} score={score} onContinue={continueToMap} />
+    <MissionCompleteDialog
+      dialogRef={dialogRef}
+      open={completed}
+      missionName="Know Your Space"
+      score={score}
+      stars={starsForMissionScore(1, score)}
+      onContinue={continueToMap}
+    >
+      <p>Names, school and home details, routines, and clues in photos can help strangers learn who you are or where to find you. Once shared, a post can leave a digital footprint that is hard to take back.</p>
+      <p className="mission-completion-safi-message">Safi: Excellent detective work! You checked what every clue could reveal.</p>
+    </MissionCompleteDialog>
   </main>
 }

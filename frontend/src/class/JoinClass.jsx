@@ -12,7 +12,7 @@ import {
 } from './classSession.js'
 import './JoinClass.css'
 
-export default function JoinClass({ heading, skyline, onBack, onJoined }) {
+export default function JoinClass({ heading, skyline, onBack, onJoined, restoreError = '', onRetryRestore = null }) {
   const saved = loadClassPlayer()
   const [classCode, setClassCode] = useState(saved?.classCode || '')
   const [nickname, setNickname] = useState(saved?.nickname || '')
@@ -114,14 +114,14 @@ export default function JoinClass({ heading, skyline, onBack, onJoined }) {
               placeholder="e.g. Luna"
             />
           </div>
-          {error && <aside className="backend-startup-error" role="alert"><span>{error}</span></aside>}
+          {(restoreError || error) && <aside className="backend-startup-error" role="alert"><span>{restoreError || error}</span></aside>}
           <div className={`join-class-actions${saved ? ' join-class-actions-saved' : ''}`}>
             <button className="game-button join-class-primary" type="submit" disabled={!normalizeClassCode(classCode) || !playerName || busy}>
               {busy ? 'Joining...' : 'Join Class'}
             </button>
             {saved && (
-              <button className="game-button join-class-secondary" type="button" disabled={busy} onClick={restoreSavedSession}>
-                Continue saved session
+              <button className="game-button join-class-secondary" type="button" disabled={busy} onClick={restoreError && onRetryRestore ? onRetryRestore : restoreSavedSession}>
+                {restoreError ? 'Retry saved session' : 'Continue saved session'}
               </button>
             )}
           </div>

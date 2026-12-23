@@ -1,3 +1,7 @@
+import { requireLeaderboard } from './savedRecords.js'
+
+export { requireClassList, requireDashboard, requireLeaderboard } from './savedRecords.js'
+
 const storageKey = 'cyber-escape.completedMissionIds'
 const scoreStorageKey = 'cyber-escape.missionScores'
 const playerKey = 'cyber-escape.player'
@@ -273,7 +277,7 @@ export function resolveSocialHubRound(playerId, sessionToken, roundId, sessionId
 }
 
 export function fetchLeaderboard(limit = 50) {
-  return request(`/leaderboard?limit=${encodeURIComponent(limit)}`)
+  return request(`/leaderboard?limit=${encodeURIComponent(limit)}`).then(requireLeaderboard)
 }
 
 export function startMission(playerId, sessionToken, missionId) {

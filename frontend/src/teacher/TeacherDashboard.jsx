@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { teacherRequest } from '../missionProgress.js'
+import { requireClassList, requireDashboard } from '../savedRecords.js'
 import { MissionBars, StatusDonut } from './DashboardCharts.jsx'
 import StudentTable from './StudentTable.jsx'
 
@@ -14,7 +15,7 @@ export default function TeacherDashboard({ teacher, onSignOut }) {
   const token = teacher.sessionToken
 
   async function loadClasses(preferredId = selectedId) {
-    const rows = await teacherRequest('/teachers/classes', { sessionToken: token })
+    const rows = requireClassList(await teacherRequest('/teachers/classes', { sessionToken: token }))
     setClasses(rows)
     const nextId = preferredId && rows.some((row) => row.id === preferredId) ? preferredId : rows[0]?.id || null
     setSelectedId(nextId)
@@ -26,7 +27,7 @@ export default function TeacherDashboard({ teacher, onSignOut }) {
       setDashboard(null)
       return
     }
-    const data = await teacherRequest(`/teachers/classes/${classId}/dashboard`, { sessionToken: token })
+    const data = requireDashboard(await teacherRequest(`/teachers/classes/${classId}/dashboard`, { sessionToken: token }))
     setDashboard(data)
   }
 
@@ -37,6 +38,7 @@ export default function TeacherDashboard({ teacher, onSignOut }) {
       const classId = await loadClasses(preferredId)
       await loadDashboard(classId)
     } catch (loadError) {
+      setDashboard(null)
       setError(loadError.message || 'The dashboard could not be loaded.')
     } finally {
       setLoading(false)
@@ -114,8 +116,10 @@ export default function TeacherDashboard({ teacher, onSignOut }) {
                 setSelectedId(nextId)
                 setLoading(true)
                 try {
+                  setError('')
                   await loadDashboard(nextId)
                 } catch (loadError) {
+                  setDashboard(null)
                   setError(loadError.message || 'The dashboard could not be loaded.')
                 } finally {
                   setLoading(false)

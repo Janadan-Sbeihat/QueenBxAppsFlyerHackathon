@@ -12,7 +12,10 @@ export default function CyberEscapeComplete({ nickname, totalScore, onMap, fetch
     fetchLeaderboard().then((data) => {
       if (!cancelled) setRows(data)
     }).catch(() => {
-      if (!cancelled) setError('The leaderboard could not be loaded. Check your connection and try again.')
+      if (!cancelled) {
+        setRows([])
+        setError('The leaderboard could not be loaded. Check your connection and try again.')
+      }
     }).finally(() => {
       if (!cancelled) setLoading(false)
     })
@@ -25,6 +28,7 @@ export default function CyberEscapeComplete({ nickname, totalScore, onMap, fetch
     try {
       setRows(await fetchLeaderboard())
     } catch {
+      setRows([])
       setError('The leaderboard could not be loaded. Check your connection and try again.')
     } finally {
       setLoading(false)

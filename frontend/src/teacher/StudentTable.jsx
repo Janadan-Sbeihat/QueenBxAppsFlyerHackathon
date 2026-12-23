@@ -70,7 +70,7 @@ function StudentRows({ student, open, onToggle }) {
         <td data-label="Nickname">{student.nickname}</td>
         <td data-label="Completed">{student.completed_count} of 5</td>
         <td data-label="Current or next">{student.next_mission}</td>
-        <td data-label="Safi hints">{student.hint_count}</td>
+        <td data-label="Safi hints">{student.hint_count} explicit {student.hint_count === 1 ? 'request' : 'requests'}</td>
         <td data-label="Status">
           <span className={`teacher-status teacher-status-${student.status}`}>{student.status_label}</span>
         </td>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import MissionHeader from './MissionHeader.jsx'
+import MissionCompleteDialog, { starsForMissionScore } from './MissionCompleteDialog.jsx'
 import privacy from './assets/mission-map/privacy.svg'
 import SafiGuide from './safi/SafiGuide.jsx'
 import { useSafiSpeech } from './safi/useSafiSpeech.js'
@@ -67,8 +68,11 @@ export default function Mission4({
   const [bootNonce, setBootNonce] = useState(0)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
   const [savedScore, setSavedScore] = useState(null)
+  const [showCompletePopup, setShowCompletePopup] = useState(false)
+  const [confirmingSave, setConfirmingSave] = useState(false)
   const [askingHint, setAskingHint] = useState(false)
   const hintRequestId = useRef(null)
+  const dialogRef = useRef(null)
   const screenRef = useRef(null)
   const logRef = useRef(null)
   const composerRef = useRef(null)
@@ -210,7 +214,41 @@ export default function Mission4({
   function leave() {
     reviewRef.current?.reset()
     speech.stop()
+    if (dialogRef.current?.open) dialogRef.current.close()
     onBack()
+  }
+
+  function readSavedMissionScore(progress) {
+    const scores = progress?.mission_scores
+    if (!scores || typeof scores !== 'object') return null
+    const value = scores[4] ?? scores['4']
+    return Number.isInteger(value) ? value : null
+  }
+
+  async function confirmSavedCompletion(savedOnServer) {
+    setConfirmingSave(true)
+    setNotice('')
+    try {
+      const progress = await onResult?.(true, { savedOnServer })
+      const nextScore = readSavedMissionScore(progress)
+      if (Number.isInteger(nextScore)) {
+        setSavedScore(nextScore)
+        setShowCompletePopup(true)
+        setSessionError(false)
+        return true
+      }
+      if (!savedOnServer) {
+        setSavedScore(200)
+        setShowCompletePopup(true)
+        setSessionError(false)
+        return true
+      }
+      setNotice('Could not confirm the saved score. Check the connection, then try again.')
+      setSessionError(true)
+      return false
+    } finally {
+      setConfirmingSave(false)
+    }
   }
 
   function applyReview(outcome, round) {
@@ -303,12 +341,7 @@ export default function Mission4({
     setAvailability('')
     setClarify('')
     setSession(nextSession)
-    if (completed) {
-      const progress = await onResult?.(true, { savedOnServer })
-      const nextScore = progress?.mission_scores?.[4] ?? progress?.mission_scores?.['4']
-      if (Number.isInteger(nextScore)) setSavedScore(nextScore)
-      else if (!savedOnServer) setSavedScore(200)
-    }
+    if (completed) await confirmSavedCompletion(savedOnServer)
   }
 
   function commitChat(text) {
@@ -436,8 +469,7 @@ export default function Mission4({
             )}
             {session.roundId === 'done' && (
               <p className="mission4-done" role="status">
-                Mission complete. You kept your phone number and your school private.
-                {Number.isInteger(savedScore ?? missionScores[4]) ? ` You earned ${savedScore ?? missionScores[4]} points.` : ''}
+                You kept your phone number and your school private.
               </p>
             )}
           </div>
@@ -445,14 +477,25 @@ export default function Mission4({
           {notice && <p className="mission4-notice" role="status">{notice}</p>}
           {clarify && <p className="mission4-notice clarify" role="status">{clarify}</p>}
           {sessionError && (
-            <button className="mission4-send" type="button" onClick={() => setBootNonce((current) => current + 1)}>
-              Try again
+            <button
+              className="mission4-send"
+              type="button"
+              disabled={confirmingSave}
+              onClick={() => {
+                if (session.roundId === 'done' && !showCompletePopup) {
+                  confirmSavedCompletion(Boolean(playerId && sessionToken))
+                  return
+                }
+                setBootNonce((current) => current + 1)
+              }}
+            >
+              {confirmingSave ? 'Saving…' : 'Try again'}
             </button>
           )}
         </section>
 
         {session.roundId === 'done' ? (
-          <button className="mission4-send mission4-map" type="button" onClick={leave}>
+          <button className="mission4-send mission4-map" type="button" onClick={leave} disabled={confirmingSave}>
             Back to Mission Map
           </button>
         ) : (
@@ -480,6 +523,14 @@ export default function Mission4({
           </form>
         )}
       </div>
+      <MissionCompleteDialog
+        dialogRef={dialogRef}
+        open={showCompletePopup}
+        missionName="Protect Your Privacy"
+        score={savedScore ?? 0}
+        stars={starsForMissionScore(4, savedScore ?? 0)}
+        onContinue={leave}
+      />
     </main>
   )
 }

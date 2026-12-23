@@ -86,6 +86,9 @@ export default function App() {
   const [startupError, setStartupError] = useState('')
   const [restoreConfirmation, setRestoreConfirmation] = useState(false)
   const [offlineMode, setOfflineMode] = useState(false)
+  const [progressError, setProgressError] = useState('')
+  const [progressReady, setProgressReady] = useState(true)
+  const [classRestoreError, setClassRestoreError] = useState('')
   const [showBadgeNotice, setShowBadgeNotice] = useState(false)
   const mission2FirstClear = useRef(false)
   const startupInProgress = useRef(false)
@@ -131,7 +134,11 @@ export default function App() {
       setShowMissionMap(true)
       setShowFinalScreen(allPlayableMissionsComplete(progress.completed_mission_ids))
       setClassSync({ state: 'synced', message: 'Classroom progress is synced.' })
-    }).catch(() => {
+      setClassRestoreError('')
+      setProgressError('')
+      setProgressReady(true)
+    }).catch((error) => {
+      setClassRestoreError(requestErrorMessage(error, 'Saved class progress could not be loaded. Check the connection, then try again.'))
       setShowJoinScreen(true)
     })
   }, [])
@@ -170,6 +177,8 @@ export default function App() {
       setShowNameScreen(false)
       setShowMissionMap(true)
       setShowFinalScreen(allPlayableMissionsComplete(player.completedMissionIds))
+      setProgressError('')
+      setProgressReady(true)
     } catch (error) {
       setStartupError(requestErrorMessage(error, 'Could not start the game. Please try again.'))
       setRestoreConfirmation(error instanceof SavedSessionRequiresConfirmation)
@@ -202,6 +211,8 @@ export default function App() {
     setShowNameScreen(false)
     setShowMissionMap(true)
     setShowFinalScreen(allPlayableMissionsComplete(completedMissionIds))
+    setProgressError('')
+    setProgressReady(true)
   }
 
   function returnToMissionMap() {
@@ -251,9 +262,12 @@ export default function App() {
     if (!playerId || !sessionToken) return Promise.resolve(null)
     return loadPlayerProgress(playerId, sessionToken).then((progress) => {
       applyProgress(progress.completed_mission_ids, progress.mission_scores, progress.total_score)
+      setProgressError('')
+      setProgressReady(true)
       return progress
     }).catch((error) => {
-      console.warn('Could not refresh saved progress.', error)
+      setProgressError(requestErrorMessage(error, 'Saved mission progress could not be loaded. Check the connection, then retry.'))
+      setProgressReady(false)
       return null
     })
   }
@@ -324,6 +338,7 @@ export default function App() {
   }
 
   function selectMission(id) {
+    if (progressError || !progressReady) return
     if (missionScreens[id]) {
       setActiveMission(id)
       recordMissionStart(id)
@@ -412,6 +427,29 @@ export default function App() {
         heading={<GameHeading />}
         skyline={<IntroSkyline />}
         onBack={returnToWelcome}
+        restoreError={classRestoreError}
+        onRetryRestore={() => {
+          const savedClass = loadClassPlayer()
+          if (!savedClass) return
+          setClassRestoreError('')
+          loadPlayerProgress(savedClass.id, savedClass.sessionToken).then((progress) => {
+            setClassSession(savedClass)
+            setPlayerId(savedClass.id)
+            setSessionToken(savedClass.sessionToken)
+            setNickname(savedClass.nickname)
+            applyProgress(progress.completed_mission_ids, progress.mission_scores, progress.total_score, true)
+            setConfirmed(true)
+            setShowJoinScreen(false)
+            setShowMissionMap(true)
+            setShowFinalScreen(allPlayableMissionsComplete(progress.completed_mission_ids))
+            setClassSync({ state: 'synced', message: 'Classroom progress is synced.' })
+            setProgressError('')
+            setProgressReady(true)
+            window.location.hash = ''
+          }).catch((error) => {
+            setClassRestoreError(requestErrorMessage(error, 'Saved class progress could not be loaded. Check the connection, then try again.'))
+          })
+        }}
         onJoined={(player) => {
           setClassSession(player)
           setPlayerId(player.id)
@@ -424,6 +462,9 @@ export default function App() {
           setShowMissionMap(true)
           setShowFinalScreen(allPlayableMissionsComplete(player.completedMissionIds))
           setClassSync({ state: 'synced', message: 'Classroom progress is synced.' })
+          setClassRestoreError('')
+          setProgressError('')
+          setProgressReady(true)
           window.location.hash = ''
         }}
       />
@@ -449,6 +490,13 @@ export default function App() {
             </button>
           )}
         </aside>}
+        {progressError && (
+          <aside className="backend-offline-banner" role="alert">
+            <strong>Saved progress unavailable</strong>
+            <span>{progressError}</span>
+            <button className="game-button" type="button" onClick={() => refreshSavedProgress()}>Retry</button>
+          </aside>
+        )}
         <MissionMap
           onBack={() => {
             setShowMissionMap(false)
@@ -465,9 +513,10 @@ export default function App() {
               setClassSync({ state: 'idle', message: '' })
             }
           }}
-          completedMissionIds={completedMissionIds}
+          completedMissionIds={progressError ? [] : completedMissionIds}
           onSelectMission={selectMission}
           badgeNotice={badgeNotice}
+          progressReady={!progressError && progressReady}
         />
         <dialog ref={infoDialog} className="welcome-info-dialog" aria-labelledby="unavailable-title">
           <h2 id="unavailable-title">Mission unlocked!</h2>

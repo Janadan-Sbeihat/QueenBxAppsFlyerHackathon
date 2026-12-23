@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import MissionHeader from './MissionHeader.jsx'
+import MissionCompleteDialog, { starsForMissionScore } from './MissionCompleteDialog.jsx'
 import { requestErrorMessage } from './missionProgress.js'
 import { scoreForFailedAttempts } from './missionRules.js'
 import SafiCoach from './safi/SafiCoach.jsx'
@@ -69,6 +70,7 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
   const [failedAttempts, setFailedAttempts] = useState(0)
   const [earnedScore, setEarnedScore] = useState(0)
   const dialogRef = useRef(null)
+  const completeDialogRef = useRef(null)
   const points = totalScore
   const dialogOpen = step === 0 || step === 2
 
@@ -82,6 +84,11 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
   function continueFromDialog() {
     if (dialogRef.current?.open) dialogRef.current.close()
     setStep((current) => current === 0 ? 1 : 3)
+  }
+
+  function continueAfterComplete() {
+    if (completeDialogRef.current?.open) completeDialogRef.current.close()
+    onBack?.()
   }
 
   function showWarning() {
@@ -163,14 +170,21 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
           </div>
           {decision === 'unsafe' && <aside className="mission-feedback mission5-choice-feedback" role="status"><strong>That would put private information at risk.</strong><span>Real rewards should not need full card details. Stop and report the message instead, and ask a trusted adult for help.</span></aside>}
           {decision === 'safe' && <aside className="mission-feedback mission5-choice-feedback safe-feedback" role="status"><strong>Good choice! You stopped the scam.</strong><span>Legitimate rewards don’t ask for full card information in a surprise message. Report it and check with a trusted adult.</span></aside>}
-          {completed && <p className="mission5-earned-score">You earned {earnedScore} points in this mission.</p>}
           {apiError && <aside className="mission-feedback mission5-choice-feedback" role="alert">{apiError}</aside>}
           {connectionError && <button className="mission-next mission5-finish" type="button" disabled={submitting} onClick={() => makeDecision(pendingDecision)}>{submitting ? 'Retrying…' : 'Retry Connection'}</button>}
           {submitting && <p className="mission5-simulation-note" role="status">Saving your decision…</p>}
-          {completed && <button className="mission-next mission5-finish" type="button" onClick={onBack}>Continue to Mission Map</button>}
+          {completed && <button className="mission-next mission5-finish" type="button" onClick={continueAfterComplete}>Continue to Mission Map</button>}
         </div>
       </section>}
     </div>
     <MissionModal dialogRef={dialogRef} points={points} warning={step === 2} onContinue={continueFromDialog} coach={step === 2 ? <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={5} challengeId="reward" scene="reward-trap" coach={safi} /> : null} />
+    <MissionCompleteDialog
+      dialogRef={completeDialogRef}
+      open={completed}
+      missionName="Be a Cyber Hero!"
+      score={earnedScore}
+      stars={starsForMissionScore(5, earnedScore)}
+      onContinue={continueAfterComplete}
+    />
   </main>
 }
