@@ -1,14 +1,5 @@
 /* Safi's chat uses Safi's purple, so it never looks like Riley's blue chat in Mission 4. */
 
-.safi-chat {
-  --safi-edge: max(16px, env(safe-area-inset-right));
-  --safi-bottom: max(16px, env(safe-area-inset-bottom));
-  position: fixed;
-  z-index: 20;
-  right: var(--safi-edge);
-  bottom: var(--safi-bottom);
-}
-
 .safi-chat-sr {
   position: absolute;
   width: 1px;
@@ -18,60 +9,110 @@
   white-space: nowrap;
 }
 
-/* Trigger: a round Safi button, or a "Need help?" pill in Mission 4. */
-.safi-chat-trigger {
-  display: grid;
-  place-items: center;
-  border: 3px solid #e3cfff;
+/* Every picture of Safi opens the chat. A small speech bubble shows that it can be clicked. */
+.safi-chat-character {
+  position: relative;
+  display: inline-grid;
+  justify-items: center;
+  max-width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 20px;
+  background: none;
+  color: inherit;
+  font: inherit;
   cursor: pointer;
-  box-shadow: 0 8px 24px #05081ecc, 0 0 0 4px #8b3de655;
+  pointer-events: auto;
+  transition: transform 0.15s ease, filter 0.15s ease;
 }
 
-.safi-chat-floating .safi-chat-trigger {
-  width: 68px;
-  height: 68px;
-  padding: 0;
-  overflow: hidden;
+.safi-chat-character:hover {
+  transform: translateY(-3px);
+  filter: brightness(1.08);
+}
+
+.safi-chat-character:focus-visible {
+  outline: 3px solid #e3cfff;
+  outline-offset: 4px;
+}
+
+.safi-chat-badge {
+  position: absolute;
+  top: 4%;
+  right: 4%;
+  display: grid;
+  place-items: center;
+  width: 2.2em;
+  min-width: 30px;
+  height: 2.2em;
+  min-height: 30px;
+  border: 2px solid #e3cfff;
   border-radius: 50%;
-  background: radial-gradient(circle at 50% 35%, #ba75ff, #6123ba);
+  background: linear-gradient(#ba75ff, #6123ba);
+  box-shadow: 0 4px 12px #05081ecc;
+  font-size: 14px;
+  line-height: 1;
   animation: safi-chat-bob 3s ease-in-out infinite;
 }
 
-.safi-chat-floating .safi-chat-trigger img {
+.safi-chat-character[aria-expanded='true'] .safi-chat-badge {
+  animation: none;
+  box-shadow: 0 0 0 4px #8b3de688;
+}
+
+/* Each screen's picture of Safi keeps its size inside the button. */
+.safi-guide .safi-chat-character {
+  width: min(210px, 100%);
+}
+
+.safi-guide .safi-chat-character .safi-guide-art {
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: 50% 16%;
-  transform: scale(1.35);
-  transform-origin: 50% 30%;
 }
 
-.safi-chat-help {
-  top: max(16px, env(safe-area-inset-top));
-  bottom: auto;
+.vault-safi .safi-chat-character {
+  flex: none;
 }
 
-.safi-chat-help .safi-chat-trigger {
-  padding: 10px 18px;
-  border-radius: 999px;
-  background: linear-gradient(#ba75ff, #8b3de6 48%, #6123ba);
-  color: #fff;
-  font-weight: 700;
+.vault-safi .safi-chat-badge,
+.mission-completion-dialog .safi-chat-badge {
+  top: -6px;
+  right: -10px;
+  min-width: 22px;
+  min-height: 22px;
+  width: 22px;
+  height: 22px;
+  font-size: 11px;
 }
 
-.safi-chat-trigger:hover {
-  filter: brightness(1.1);
-}
-
-/* Panel */
-.safi-chat-panel {
+/* On the map Safi stands above the platform, so the button covers the picture (15em tall)
+   and its bottom stays on the platform. */
+.safi-chat-character.mission-map-safi-button {
   position: absolute;
   right: 0;
-  bottom: 84px;
-  display: flex;
+  bottom: 0;
+  left: 0;
+  display: block;
+  height: 15em;
+  border-radius: 0;
+}
+
+.mission-map-safi-button .safi-chat-badge {
+  top: 6%;
+  right: -4%;
+}
+
+/* Panel: a dialog fixed to the bottom-right corner. */
+.safi-chat-panel {
+  position: fixed;
+  z-index: 20;
+  inset: auto max(16px, env(safe-area-inset-right)) max(16px, env(safe-area-inset-bottom)) auto;
   flex-direction: column;
   width: min(370px, calc(100vw - 32px));
-  height: min(540px, calc(100dvh - 120px));
+  max-width: none;
+  height: min(540px, calc(100dvh - 32px));
+  max-height: none;
+  margin: 0;
+  padding: 0;
   overflow: hidden;
   border: 2px solid #c9a6ff;
   border-radius: 22px;
@@ -81,9 +122,13 @@
   color: #f6f0ff;
 }
 
-.safi-chat-help .safi-chat-panel {
-  top: 58px;
-  bottom: auto;
+.safi-chat-panel[open] {
+  display: flex;
+}
+
+/* Opened from a result window: keep that window visible behind the chat. */
+.safi-chat-panel::backdrop {
+  background: #02041a55;
 }
 
 .safi-chat-header {
@@ -278,17 +323,8 @@
 
 /* Phones: the panel becomes a bottom sheet across the screen. */
 @media (max-width: 560px) {
-  .safi-chat[data-open='true'] .safi-chat-trigger {
-    display: none;
-  }
-
-  .safi-chat-panel,
-  .safi-chat-help .safi-chat-panel {
-    position: fixed;
-    top: auto;
-    right: 8px;
-    bottom: max(8px, env(safe-area-inset-bottom));
-    left: 8px;
+  .safi-chat-panel {
+    inset: auto 8px max(8px, env(safe-area-inset-bottom)) 8px;
     width: auto;
     height: min(78dvh, 600px);
   }
@@ -305,8 +341,14 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .safi-chat-floating .safi-chat-trigger,
+  .safi-chat-badge,
   .safi-chat-typing i {
     animation: none;
+  }
+
+  .safi-chat-character,
+  .safi-chat-character:hover {
+    transition: none;
+    transform: none;
   }
 }

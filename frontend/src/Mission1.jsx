@@ -4,6 +4,7 @@ import safiAvatar from './assets/mission-map/safi-mission-map.png'
 import { requestErrorMessage } from './missionProgress.js'
 import { scoreForFailedAttempts } from './missionRules.js'
 import SafiCoach from './safi/SafiCoach.jsx'
+import SafiChatButton from './safi/SafiChatButton.jsx'
 import { useSafiCoach } from './safi/useSafiCoach.js'
 import './MissionScreens.css'
 import './Mission1.css'
@@ -40,7 +41,7 @@ function CompletionDialog({ dialogRef, score, onContinue }) {
     aria-labelledby="mission-complete-title"
     onCancel={(event) => event.preventDefault()}
   >
-    <img className="mission-completion-safi" src={safiAvatar} alt="Safi, your robot guide" />
+    <SafiChatButton><img className="mission-completion-safi" src={safiAvatar} alt="Safi, your robot guide" /></SafiChatButton>
     <h2 id="mission-complete-title">MISSION COMPLETED!</h2>
     <p className="mission-completion-score">{score} points <span aria-label={`${stars} stars earned`}>{'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</span></p>
     <p>Names, school and home details, routines, and clues in photos can help strangers learn who you are or where to find you. Once shared, a post can leave a digital footprint that is hard to take back.</p>

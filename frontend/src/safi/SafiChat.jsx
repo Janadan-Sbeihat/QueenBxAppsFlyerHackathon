@@ -1,7 +1,8 @@
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import safiIdle from '../assets/mission-map/safi-mission-map.png'
 import { requestSafiChat } from '../missionProgress.js'
 import { applyFailure, applyReply, buildHistory } from './chatHistory.js'
+import { SafiChatContext } from './SafiChatContext.js'
 import './SafiChat.css'
 
 const MAX_LENGTH = 200
@@ -23,9 +24,10 @@ const NOTICE_LABELS = {
 
 let nextId = 0
 
-// Free-text chat with Safi. `variant="help"` shows a "Need help?" pill instead of
-// the floating Safi button, for screens that already have a chat (Mission 4).
-export default function SafiChat({ playerId, sessionToken, missionId = null, variant = 'floating' }) {
+// Free-text chat with Safi. It wraps the screen: any picture of Safi wrapped in
+// SafiChatButton opens it. It's off without a server session (offline mode).
+export default function SafiChat({ playerId, sessionToken, missionId = null, children }) {
+  const enabled = Boolean(playerId && sessionToken)
   const [open, setOpen] = useState(false)
   const [draft, setDraft] = useState('')
   const [pending, setPending] = useState(false)
@@ -33,7 +35,8 @@ export default function SafiChat({ playerId, sessionToken, missionId = null, var
 
   const panelId = useId()
   const titleId = useId()
-  const triggerRef = useRef(null)
+  const dialogRef = useRef(null)
+  const openerRef = useRef(null)
   const inputRef = useRef(null)
   const listRef = useRef(null)
   const messagesRef = useRef(messages)
@@ -46,8 +49,18 @@ export default function SafiChat({ playerId, sessionToken, missionId = null, var
   // Cancel a pending request when the chat leaves the screen.
   useEffect(() => () => controllerRef.current?.abort(), [])
 
+  // A picture of Safi inside a modal dialog (a mission's result window) opens the chat as a
+  // modal too, so it sits above that window; elsewhere the mission stays usable beside it.
   useEffect(() => {
-    if (open) inputRef.current?.focus()
+    const dialog = dialogRef.current
+    if (!dialog) return
+    if (open && !dialog.open) {
+      if (openerRef.current?.closest('dialog[open]')?.matches(':modal')) dialog.showModal()
+      else dialog.show()
+      inputRef.current?.focus()
+    } else if (!open && dialog.open) {
+      dialog.close()
+    }
   }, [open])
 
   useEffect(() => {
@@ -57,8 +70,27 @@ export default function SafiChat({ playerId, sessionToken, missionId = null, var
 
   function close() {
     setOpen(false)
-    requestAnimationFrame(() => triggerRef.current?.focus())
+    const opener = openerRef.current
+    requestAnimationFrame(() => {
+      if (opener?.isConnected) opener.focus()
+    })
   }
+
+  const chat = useMemo(() => enabled ? {
+    isOpen: open,
+    open(opener) {
+      openerRef.current = opener || null
+      setOpen(true)
+    },
+    toggle(opener) {
+      if (open) {
+        close()
+      } else {
+        openerRef.current = opener || null
+        setOpen(true)
+      }
+    },
+  } : null, [enabled, open])
 
   async function send(text) {
     const message = text.trim()
@@ -104,34 +136,29 @@ export default function SafiChat({ playerId, sessionToken, missionId = null, var
   }
 
   function onKeyDown(event) {
-    if (event.key === 'Escape') close()
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      close()
+    }
   }
 
   const remaining = MAX_LENGTH - draft.length
 
   return (
-    <div className={`safi-chat safi-chat-${variant}`} data-open={open ? 'true' : 'false'}>
-      <button
-        ref={triggerRef}
-        className="safi-chat-trigger"
-        type="button"
-        aria-expanded={open}
-        aria-controls={panelId}
-        onClick={() => (open ? close() : setOpen(true))}
-      >
-        {variant === 'help'
-          ? <span>Need help? <strong>Ask Safi</strong></span>
-          : <img src={safiIdle} alt="" />}
-        <span className="safi-chat-sr">{open ? 'Close chat with Safi' : 'Chat with Safi'}</span>
-      </button>
-
-      {open && (
-        <section
+    <SafiChatContext.Provider value={chat}>
+      {children}
+      {enabled && (
+        <dialog
+          ref={dialogRef}
           id={panelId}
           className="safi-chat-panel"
-          role="dialog"
           aria-labelledby={titleId}
           onKeyDown={onKeyDown}
+          onCancel={(event) => {
+            event.preventDefault()
+            close()
+          }}
+          onClose={() => setOpen(false)}
         >
           <header className="safi-chat-header">
             <img src={safiIdle} alt="" />
@@ -193,8 +220,8 @@ export default function SafiChat({ playerId, sessionToken, missionId = null, var
           {remaining <= 40 && (
             <p className="safi-chat-counter" aria-live="polite">{remaining} characters left</p>
           )}
-        </section>
+        </dialog>
       )}
-    </div>
+    </SafiChatContext.Provider>
   )
 }

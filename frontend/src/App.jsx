@@ -309,23 +309,19 @@ export default function App() {
     </aside>
   ) : null
 
-  // The chat needs a server session, so it's hidden in offline mode. It sits first in the
-  // same fragment on the map and in missions, so the conversation survives navigation.
-  // Mission 4 already has a chat with Riley, so Safi appears there as a "Need help?" pill.
-  const safiChat = playerId && sessionToken ? (
-    <SafiChat
-      playerId={playerId}
-      sessionToken={sessionToken}
-      missionId={activeMission || null}
-      variant={activeMission === 4 ? 'help' : 'floating'}
-    />
-  ) : null
+  // Clicking any picture of Safi opens the chat. It wraps both the map and the missions at
+  // the same place in the tree, so the conversation survives navigation. Without a server
+  // session (offline mode) it stays off.
+  const withSafiChat = (screen) => (
+    <SafiChat playerId={playerId} sessionToken={sessionToken} missionId={activeMission || null}>
+      {screen}
+    </SafiChat>
+  )
 
   const ActiveMission = missionScreens[activeMission]
   if (ActiveMission) {
-    return (
+    return withSafiChat(
       <>
-        {safiChat}
         <ActiveMission
           onBack={activeMission === 2 ? returnFromMission2 : activeMission === 5 ? returnFromMission5 : returnToMissionMap}
           onReturnToMap={returnFromMission2}
@@ -344,9 +340,8 @@ export default function App() {
   }
 
   if (showMissionMap) {
-    return (
+    return withSafiChat(
       <>
-        {safiChat}
         <div className="mission-map-shell">
           {offlineMode && <aside className="backend-offline-banner" role="status">
             <strong>Offline mode</strong>

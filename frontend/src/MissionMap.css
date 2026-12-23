@@ -443,6 +443,11 @@
     height: 11em;
   }
 
+  /* The chat button matches the smaller picture. */
+  .mission-map-safi .safi-chat-character.mission-map-safi-button {
+    height: 11em;
+  }
+
   .mission-map-title {
     font-size: max(13px, 1.39em);
     max-width: 8.7em;

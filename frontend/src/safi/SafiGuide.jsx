@@ -1,4 +1,5 @@
 import safiIdle from '../assets/mission-map/safi-mission-map.png'
+import SafiChatButton from './SafiChatButton.jsx'
 import './SafiGuide.css'
 
 const animatedSrc = `${import.meta.env.BASE_URL}safi-animated.webp`
@@ -24,11 +25,13 @@ export default function SafiGuide({
       data-scene={context.scene || undefined}
       data-speaking={speaking ? 'true' : 'false'}
     >
-      <img
-        className="safi-guide-art"
-        src={speaking ? animatedSrc : safiIdle}
-        alt="Safi, your robot guide"
-      />
+      <SafiChatButton>
+        <img
+          className="safi-guide-art"
+          src={speaking ? animatedSrc : safiIdle}
+          alt="Safi, your robot guide"
+        />
+      </SafiChatButton>
       <div className="safi-guide-copy">
         {spoken && (
           <p className="safi-guide-caption" role="status">{caption}</p>

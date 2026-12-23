@@ -6,6 +6,7 @@ import { requestErrorMessage } from './missionProgress.js'
 import { scoreForFailedAttempts } from './missionRules.js'
 import { evaluatePassword } from './passwordEvaluation.js'
 import SafiCoach from './safi/SafiCoach.jsx'
+import SafiChatButton from './safi/SafiChatButton.jsx'
 import { buildPasswordSignals } from './safi/coachEvent.js'
 import { useSafiCoach } from './safi/useSafiCoach.js'
 import './MissionScreens.css'
@@ -258,7 +259,7 @@ function Completion({ score, decisions, hints, onBack, completedMissionIds }) {
       title="Password Vault Secured!"
       titleId="vault-complete-title"
     />
-    <img src={safiAvatar} alt="Safi, your robot guide" />
+    <SafiChatButton><img src={safiAvatar} alt="Safi, your robot guide" /></SafiChatButton>
     <p className="vault-completion-score">{score} points · {'★'.repeat(stars)}{'☆'.repeat(3 - stars)}</p>
     <div className="mission-feedback"><strong>{decisions} correct decisions · {hints} hints used</strong><span>Use long, unique passwords. Avoid predictable patterns and personal information. Turn on two-factor authentication, keep recovery details safe, and never share passwords.</span></div>
     <SafiMessage>You protected Alex’s account with smart choices. Nice work, Cyber Hero!</SafiMessage>
@@ -267,7 +268,7 @@ function Completion({ score, decisions, hints, onBack, completedMissionIds }) {
 }
 
 function SafiMessage({ children }) {
-  return <div className="vault-safi"><img src={safiAvatar} alt="" /><p>{children}</p></div>
+  return <div className="vault-safi"><SafiChatButton><img src={safiAvatar} alt="" /></SafiChatButton><p>{children}</p></div>
 }
 
 export default function Mission2({ onBack, onSuccess, onAttempt, completedMissionIds = [], missionScores = {}, playerId = null, sessionToken = null }) {

@@ -1,4 +1,5 @@
 import safi from './assets/mission-map/safi-mission-map.png'
+import SafiChatButton from './safi/SafiChatButton.jsx'
 import laptop from './assets/mission-map/laptop.svg'
 import password from './assets/mission-map/password.svg'
 import phishing from './assets/mission-map/phishing.svg'
@@ -117,9 +118,11 @@ export default function MissionMap({ onBack, onSelectMission, completedMissionId
             </g>
           ))}
         </svg>
-        <div className="mission-map-safi" aria-hidden="true">
-          <span className="mission-map-platform" />
-          <img src={safi} alt="" />
+        <div className="mission-map-safi">
+          <span className="mission-map-platform" aria-hidden="true" />
+          <SafiChatButton className="mission-map-safi-button">
+            <img src={safi} alt="" />
+          </SafiChatButton>
         </div>
         <ol className="mission-map-list">
           {missions.map(({ id, title, icon, x, y, mobileX }, index) => {
