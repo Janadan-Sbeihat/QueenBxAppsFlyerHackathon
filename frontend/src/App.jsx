@@ -678,7 +678,7 @@ export default function App() {
               />
               <div>
                 <h3>Meet Safi</h3>
-                <p>Safi is your robot guide. Tap Safi Hint when you’re stuck. He’ll give you a clue to help you decide what to do next.</p>
+                <p>Safi is your robot guide. Tap Explain this mission when you’re stuck, and he’ll explain what to do. You can also click Safi to chat with him.</p>
               </div>
             </section>
 
