@@ -190,7 +190,7 @@
   margin: 0;
 }
 
-.mission3-safi .safi-guide-art {
+.mission3-safi .safi-guide-picture {
   width: min(180px, 100%);
 }
 
@@ -515,11 +515,12 @@
     margin-bottom: 12px;
   }
 
+  /* Safi comes first, so the button and Safi's caption need no scrolling. */
   .mission3-layout {
     grid-template-columns: minmax(0, 1fr);
     grid-template-areas:
-      'content'
-      'safi';
+      'safi'
+      'content';
     gap: 10px;
   }
 
@@ -539,25 +540,35 @@
   }
 
   .mission3-safi .safi-coach {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 8px;
     width: 100%;
   }
 
+  /* Same row as the other missions: Safi beside the button and caption. */
+  /* Same row as the other missions: Safi beside the button and caption. */
   .mission3-safi .safi-guide {
-    flex: 1 1 auto;
-    min-width: 0;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'picture action'
+      'picture copy';
+    align-items: center;
+    justify-items: start;
+    gap: 6px 12px;
+    width: 100%;
   }
 
-  .mission3-safi .safi-guide-art {
-    width: 56px;
+  .mission3-safi .safi-guide-action {
+    grid-area: action;
+    justify-content: flex-start;
   }
 
-  .mission3-safi .safi-coach-hint {
-    flex: none;
+  .mission3-safi .safi-guide-picture {
+    grid-area: picture;
+    width: 82px;
+  }
+
+  .mission3-safi .safi-guide-copy {
+    grid-area: copy;
   }
 
   .mission3-hint {

@@ -4,7 +4,8 @@ import './SafiGuide.css'
 
 const animatedSrc = `${import.meta.env.BASE_URL}safi-animated.webp`
 
-// Reusable Safi panel. Pages pass their own context and caption.
+// Reusable Safi panel. Pages pass their own context and caption, and an optional
+// action (the "Explain this mission" button) shown at the top.
 // This component does not read the player's draft or call the network.
 export default function SafiGuide({
   context = {},
@@ -15,6 +16,7 @@ export default function SafiGuide({
   onPlay,
   suggestedReply = '',
   onUseReply,
+  action = null,
 }) {
   const spoken = Boolean(caption)
   return (
@@ -25,13 +27,17 @@ export default function SafiGuide({
       data-scene={context.scene || undefined}
       data-speaking={speaking ? 'true' : 'false'}
     >
-      <SafiChatButton>
-        <img
-          className="safi-guide-art"
-          src={speaking ? animatedSrc : safiIdle}
-          alt="Safi, your robot guide"
-        />
-      </SafiChatButton>
+      {action && <div className="safi-guide-action">{action}</div>}
+      {/* Pages size Safi through .safi-guide-picture, with or without the chat button. */}
+      <div className="safi-guide-picture">
+        <SafiChatButton>
+          <img
+            className="safi-guide-art"
+            src={speaking ? animatedSrc : safiIdle}
+            alt="Safi, your robot guide"
+          />
+        </SafiChatButton>
+      </div>
       <div className="safi-guide-copy">
         {spoken && (
           <p className="safi-guide-caption" role="status">{caption}</p>

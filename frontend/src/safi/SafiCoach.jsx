@@ -10,7 +10,10 @@ export default function SafiCoach({
   missionId,
   challengeId,
   scene,
-  hintLabel = 'Safi Hint',
+  hintLabel = 'Explain this mission',
+  // 'row': Safi beside the button and caption, under the mission title.
+  // 'column': stacked, for a side column (Mission 3).
+  layout = 'row',
   onAsk,
   coach,
 }) {
@@ -33,7 +36,7 @@ export default function SafiCoach({
   }
 
   return (
-    <div className="safi-coach">
+    <div className={`safi-coach safi-coach-${layout}`}>
       <SafiGuide
         context={{ missionId, scene, roundId: challengeId }}
         caption={safi.caption}
@@ -41,15 +44,17 @@ export default function SafiCoach({
         speaking={safi.speaking}
         playbackBlocked={safi.playbackBlocked}
         onPlay={safi.play}
+        action={(
+          <button
+            className="safi-coach-hint"
+            type="button"
+            disabled={safi.waiting}
+            onClick={askForHint}
+          >
+            {safi.waiting ? 'Safi is thinking…' : hintLabel}
+          </button>
+        )}
       />
-      <button
-        className="safi-coach-hint"
-        type="button"
-        disabled={safi.waiting}
-        onClick={askForHint}
-      >
-        {safi.waiting ? 'Safi is thinking…' : hintLabel}
-      </button>
     </div>
   )
 }

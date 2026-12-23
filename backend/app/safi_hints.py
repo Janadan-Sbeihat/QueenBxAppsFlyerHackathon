@@ -424,7 +424,14 @@ def generate_coach(mission_id: int, challenge_id: str, event_id: str, signals: l
     prompt = scenario
     if signals:
         prompt += " Game signals: " + " ".join(signals) + "."
-    prompt += " Reply with one short coaching sentence in caption. Do not give the exact answer."
+    if event_id == "hint_requested":
+        # The player pressed "Explain this mission".
+        prompt += (
+            " The player asked Safi to explain this mission. Reply with one short sentence in caption that "
+            "explains what the player needs to do here and what to think about. Do not give the exact answer."
+        )
+    else:
+        prompt += " Reply with one short coaching sentence in caption. Do not give the exact answer."
     try:
         parsed = _ask_model(api_key, prompt, timeout, schema=COACH_SCHEMA, system=COACH_SYSTEM)
         caption = _coach_caption(parsed)

@@ -110,8 +110,8 @@ function Detective({ onContinue, onPoints, onDecisions, onHint, onAttempt, playe
 
   return <section className="mission-screen-content vault-content" aria-labelledby="detective-title">
     <Header stage={0} title="Password Detective" titleId="detective-title" completedMissionIds={completedMissionIds} onBack={onBack}>Inspect each piece of fictional evidence. Classify it as weak, risky because of personal clues, or stronger. Never enter a real password.</Header>
-    <div className="evidence-grid">{cases.map((item) => <EvidenceCard key={item.password} item={item} choice={choices[item.password]} inspected={inspected.includes(item.password)} submitted={submitted} attempt={attempt} onInspect={() => setInspected((current) => current.includes(item.password) ? current.filter((value) => value !== item.password) : [...current, item.password])} onChoose={(password, category) => { if (!submitted) { safi.clear(); setChoices((current) => ({ ...current, [password]: category })) } }} />)}</div>
     <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={2} challengeId="detective" scene="password-detective" coach={safi} />
+    <div className="evidence-grid">{cases.map((item) => <EvidenceCard key={item.password} item={item} choice={choices[item.password]} inspected={inspected.includes(item.password)} submitted={submitted} attempt={attempt} onInspect={() => setInspected((current) => current.includes(item.password) ? current.filter((value) => value !== item.password) : [...current, item.password])} onChoose={(password, category) => { if (!submitted) { safi.clear(); setChoices((current) => ({ ...current, [password]: category })) } }} />)}</div>
     {submitted && !accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>{correctCount} of {cases.length} evidence cards classified correctly.</strong></aside>}
     {submitted && accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>Case solved!</strong><span>Length helps, but passwords should also be unique and hard to connect to someone’s personal life.</span></aside>}
     {apiError && <aside className="mission-feedback vault-feedback" role="alert">{apiError}</aside>}
@@ -164,6 +164,7 @@ function PasswordArchitect({ onContinue, onPoints, onDecisions, onHint, onAttemp
 
   return <section className="mission-screen-content vault-content" aria-labelledby="architect-title">
     <Header stage={1} title="Password Architect" titleId="architect-title" completedMissionIds={completedMissionIds} onBack={onBack}>Build a unique passphrase for Alex’s fictional art account. Click tiles to add them. Click a tile in your workspace to remove it.</Header>
+    <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={2} challengeId="build" scene="password-architect" coach={safi} onAsk={(coach) => coach.ask('hint_requested', buildPasswordSignals(evaluation))} />
     <div className="architect-layout">
       <div className="architect-workspace">
         <strong className="architect-label">YOUR FICTIONAL PASSWORD</strong>
@@ -175,7 +176,6 @@ function PasswordArchitect({ onContinue, onPoints, onDecisions, onHint, onAttemp
       </div>
       <div className="architect-tile-area"><h2>Word and symbol tiles</h2><p>Choose unrelated words, then add a number and symbol.</p><div className="architect-tiles">{tiles.map((tile, index) => <button type="button" key={`${tile}-${index}`} disabled={submitted} onClick={() => { safi.clear(); setSelected((current) => [...current, tile]) }}>{tile}</button>)}</div></div>
     </div>
-    <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={2} challengeId="build" scene="password-architect" coach={safi} onAsk={(coach) => coach.ask('hint_requested', buildPasswordSignals(evaluation))} />
     {submitted && !accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>Adjust your passphrase and try again.</strong><span>{evaluation.feedback}</span></aside>}
     {submitted && accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>Strong design!</strong><span>{evaluation.feedback}</span></aside>}
     {apiError && <aside className="mission-feedback vault-feedback" role="alert">{apiError}</aside>}
@@ -233,6 +233,7 @@ function SecureAccount({ onComplete, onPoints, onDecisions, onHint, onAttempt, p
 
   return <section className="mission-screen-content vault-content" aria-labelledby="secure-title">
     <Header stage={2} title="Protect Alex’s Account" titleId="secure-title" completedMissionIds={completedMissionIds} onBack={onBack}>A suspicious sign-in appeared. Select every action that helps Alex regain control. Then solve the shared-computer situation.</Header>
+    <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={2} challengeId="secure" scene="secure-account" coach={safi} />
     <div className="account-dashboard">
       <header className="account-dashboard-header"><div className="account-avatar" aria-hidden="true">A</div><div><strong>Alex’s art account</strong><span>Security center · sign-in alert</span></div><span className="account-alert">Review needed</span></header>
       <div className="account-notice"><strong>New sign-in we don’t recognize</strong><span>Device: Windows computer · Location: Unknown · Just now</span></div>
@@ -240,7 +241,6 @@ function SecureAccount({ onComplete, onPoints, onDecisions, onHint, onAttempt, p
       <div className="account-actions">{actions.map((action) => <AccountAction key={action.id} action={action} selected={selected.includes(action.id)} submitted={submitted} onToggle={() => { safi.clear(); setSelected((current) => current.includes(action.id) ? current.filter((id) => id !== action.id) : [...current, action.id]) }} />)}</div>
       <div className="account-transfer"><h2>Another situation</h2><p>Alex signs in on a library computer to finish a drawing. What should happen before leaving?</p><div>{[['logout', 'Sign out and close the account page'], ['leave', 'Leave the page open'], ['friend', 'Ask a friend to keep it signed in']].map(([id, label]) => <button key={id} type="button" disabled={submitted} aria-pressed={transfer === id} className={transfer === id ? 'chosen' : ''} onClick={() => { safi.clear(); setTransfer(id) }}>{label}</button>)}</div></div>
     </div>
-    <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={2} challengeId="secure" scene="secure-account" coach={safi} />
     {submitted && !accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>{correctCount} of {actions.length} account actions classified correctly.</strong>{selected.map((id) => actions.find((action) => action.id === id)).filter(Boolean).map((action) => <span key={action.id}>{action.reason}</span>)}</aside>}
     {submitted && accepted && <aside className="mission-feedback vault-feedback" role="status"><strong>Account secured!</strong>{actions.map((action) => <span key={action.id}>{action.reason}</span>)}<span>On a shared computer, signing out keeps the next person from opening the account.</span></aside>}
     {apiError && <aside className="mission-feedback vault-feedback" role="alert">{apiError}</aside>}
@@ -268,7 +268,7 @@ function Completion({ score, decisions, hints, onBack, completedMissionIds }) {
 }
 
 function SafiMessage({ children }) {
-  return <div className="vault-safi"><SafiChatButton><img src={safiAvatar} alt="" /></SafiChatButton><p>{children}</p></div>
+  return <div className="vault-safi"><SafiChatButton bubble={false}><img src={safiAvatar} alt="" /></SafiChatButton><p>{children}</p></div>
 }
 
 export default function Mission2({ onBack, onSuccess, onAttempt, completedMissionIds = [], missionScores = {}, playerId = null, sessionToken = null }) {

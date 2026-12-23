@@ -254,6 +254,7 @@ export default function Mission3({
             scene="scam-zone"
             coach={safi}
             onAsk={showHint}
+            layout="column"
           />
         </aside>
 

@@ -1,3 +1,80 @@
+/* Safi beside Alex's post: same width for the post, Safi in a column to its left. An empty
+   column of the same width on the right keeps the post centered under the title. */
+.mission1-layout {
+  --layout-width: min(1010px, calc(100vw - 48px));
+  display: grid;
+  grid-template-columns: minmax(150px, 200px) minmax(0, 560px) minmax(150px, 200px);
+  justify-content: center;
+  align-items: center;
+  gap: 24px;
+  /* Wider than the 760px mission column, still centered on the page. */
+  width: var(--layout-width);
+  margin: 18px calc((100% - var(--layout-width)) / 2) 0;
+}
+
+.mission1-layout::after {
+  content: '';
+}
+
+.mission1-layout .social-post {
+  margin: 0;
+}
+
+.mission1-safi .safi-coach {
+  width: 100%;
+  margin: 0;
+}
+
+@media (max-width: 960px) {
+  .mission1-layout {
+    grid-template-columns: minmax(0, 560px);
+    gap: 14px;
+    width: auto;
+    margin: 6px 0 0;
+  }
+
+  .mission1-layout::after {
+    display: none;
+  }
+
+  /* Above the post Safi stands beside the button and caption, as in the other missions. */
+  .mission1-safi .safi-guide {
+    display: grid;
+    grid-template-columns: auto minmax(0, auto);
+    grid-template-areas:
+      'picture action'
+      'picture copy';
+    justify-content: center;
+    align-items: center;
+    justify-items: start;
+    gap: 6px 14px;
+  }
+
+  .mission1-safi .safi-guide-action {
+    grid-area: action;
+    justify-content: flex-start;
+  }
+
+  .mission1-safi .safi-guide-picture {
+    grid-area: picture;
+    width: 96px;
+  }
+
+  .mission1-safi .safi-guide-copy {
+    grid-area: copy;
+  }
+
+  .mission1-safi .safi-guide-caption {
+    text-align: start;
+  }
+}
+
+@media (max-width: 560px) {
+  .mission1-safi .safi-guide-picture {
+    width: 82px;
+  }
+}
+
 .mission-challenge-prompt {
   max-width: 620px;
   margin: 12px auto 0;

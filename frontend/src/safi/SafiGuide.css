@@ -6,8 +6,18 @@
   min-width: 0;
 }
 
-.safi-guide-art {
+.safi-guide-picture {
+  flex: none;
   width: min(210px, 100%);
+}
+
+.safi-guide-picture > .safi-chat-character {
+  width: 100%;
+}
+
+.safi-guide-art {
+  display: block;
+  width: 100%;
   height: auto;
   object-fit: contain;
   filter: drop-shadow(0 12px 16px #041033aa);
@@ -69,15 +79,30 @@
   color: #fff;
 }
 
+/* Phones: Safi on the left, the button and caption beside him. */
 @media (max-width: 800px) {
   .safi-guide {
-    flex-direction: row;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    grid-template-areas:
+      'picture action'
+      'picture copy';
     align-items: center;
+    justify-items: start;
+    gap: 6px 12px;
   }
 
-  .safi-guide-art {
+  .safi-guide-picture {
+    grid-area: picture;
     width: 72px;
-    flex: none;
+  }
+
+  .safi-guide-action {
+    grid-area: action;
+  }
+
+  .safi-guide-copy {
+    grid-area: copy;
   }
 
   .safi-guide-caption,

@@ -405,12 +405,12 @@ export default function Mission4({
           onPlay={() => hint?.caption && speech.play({ caption: hint.caption })}
           suggestedReply={hint?.suggestedReply || ''}
           onUseReply={session.roundId === 'done' ? undefined : applySuggestedReply}
+          action={session.roundId !== 'done' && (
+            <button className="safi-coach-hint mission4-hint" type="button" disabled={askingHint || !booted} onClick={askExplicitHint}>
+              {askingHint ? 'Safi is thinking…' : 'Explain this mission'}
+            </button>
+          )}
         />
-        {session.roundId !== 'done' && (
-          <button className="safi-coach-hint mission4-hint" type="button" disabled={askingHint || !booted} onClick={askExplicitHint}>
-            {askingHint ? 'Safi is thinking…' : 'Safi Hint'}
-          </button>
-        )}
 
         <section className="mission4-chat" aria-labelledby="mission4-chat-title">
           <div className="mission4-chat-head">

@@ -1,3 +1,4 @@
+import { useEffect, useRef, useState } from 'react'
 import safi from './assets/mission-map/safi-mission-map.png'
 import SafiChatButton from './safi/SafiChatButton.jsx'
 import laptop from './assets/mission-map/laptop.svg'
@@ -17,6 +18,58 @@ const missions = [
   { id: 5, title: 'Be a Cyber Hero!', icon: castle, x: 85, y: 22, mobileX: 63 },
 ]
 const playableMissionIds = [1, 2, 3, 4, 5]
+
+// Safi stands beside the mission to play next. The map remembers his last spot for this
+// visit, so after a mission he walks from there to the next one.
+const SAFI_SPOT_KEY = 'cyber-escape-map-safi'
+const SAFI_WALK_DELAY_MS = 350
+
+function savedSafiSpot() {
+  try {
+    const saved = Number(window.sessionStorage.getItem(SAFI_SPOT_KEY))
+    return missions.some(({ id }) => id === saved) ? saved : null
+  } catch {
+    return null
+  }
+}
+
+function saveSafiSpot(id) {
+  try {
+    window.sessionStorage.setItem(SAFI_SPOT_KEY, String(id))
+  } catch {
+    // Without storage Safi simply appears at his spot.
+  }
+}
+
+function useSafiSpot(targetId) {
+  const [spot, setSpot] = useState(() => savedSafiSpot() ?? targetId)
+  useEffect(() => {
+    saveSafiSpot(targetId)
+    if (spot === targetId) return undefined
+    const timer = window.setTimeout(() => setSpot(targetId), SAFI_WALK_DELAY_MS)
+    return () => window.clearTimeout(timer)
+  }, [spot, targetId])
+  return missions.find(({ id }) => id === spot)
+}
+
+// On phones the map scrolls. Bring Safi's mission into view if it starts off screen.
+function useScrollToMission(mapRef, missionIndex) {
+  useEffect(() => {
+    const map = mapRef.current
+    if (!map || map.scrollHeight <= map.clientHeight + 1 || getComputedStyle(map).overflowY === 'hidden') return
+    const target = map.querySelectorAll('.mission-map-button')[missionIndex]
+    if (!target) return
+    const box = target.getBoundingClientRect()
+    const view = map.getBoundingClientRect()
+    const header = map.querySelector('.mission-map-header')?.getBoundingClientRect().height || 0
+    if (box.top >= view.top + header && box.bottom <= view.bottom) return
+    const smooth = !window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    map.scrollTo({
+      top: map.scrollTop + box.top - view.top - (view.height + header - box.height) / 2,
+      behavior: smooth ? 'smooth' : 'auto',
+    })
+  }, [mapRef, missionIndex])
+}
 
 // Each segment belongs to its destination. Both routes start at Safi's platform.
 const segments = missions.map(({ id, x, y, mobileX }, index) => {
@@ -103,9 +156,15 @@ export default function MissionMap({ onBack, onSelectMission, completedMissionId
   const completed = new Set(completedMissionIds)
   const nextMission = missions.find(({ id }) => playableMissionIds.includes(id) && !completed.has(id))
   const completedAvailable = missions.filter(({ id }) => playableMissionIds.includes(id) && completed.has(id)).length
+  // Once every mission is done, Safi waits by the castle.
+  const safiTarget = nextMission || missions[missions.length - 1]
+  const safiSpot = useSafiSpot(safiTarget.id)
+  const safiIndex = missions.indexOf(safiSpot)
+  const mapRef = useRef(null)
+  useScrollToMission(mapRef, missions.indexOf(safiTarget))
 
   return (
-    <main className="mission-map">
+    <main ref={mapRef} className="mission-map">
       <MissionCity />
       <MapHeader onBack={onBack} completed={completedAvailable} />
       {badgeNotice}
@@ -118,8 +177,18 @@ export default function MissionMap({ onBack, onSelectMission, completedMissionId
             </g>
           ))}
         </svg>
-        <div className="mission-map-safi">
-          <span className="mission-map-platform" aria-hidden="true" />
+        <span className="mission-map-start" aria-hidden="true">
+          <span className="mission-map-platform" />
+        </span>
+        <div
+          className="mission-map-safi"
+          style={{
+            '--x': `${safiSpot.x}%`, '--y': `${safiSpot.y}%`,
+            '--mobile-x': `${safiSpot.mobileX}%`, '--mobile-y': `${safiIndex * 25}%`,
+            // On phones Safi stands on the side of the mission with more room.
+            '--mobile-side': safiSpot.mobileX < 50 ? 1 : -1,
+          }}
+        >
           <SafiChatButton className="mission-map-safi-button">
             <img src={safi} alt="" />
           </SafiChatButton>

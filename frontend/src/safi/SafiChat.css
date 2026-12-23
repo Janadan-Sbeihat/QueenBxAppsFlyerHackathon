@@ -9,10 +9,12 @@
   white-space: nowrap;
 }
 
-/* Every picture of Safi opens the chat. A small speech bubble shows that it can be clicked. */
+/* Every picture of Safi opens the chat. */
 .safi-chat-character {
   position: relative;
   display: inline-grid;
+  /* One column as wide as the button: the bubble never widens Safi's picture. */
+  grid-template-columns: minmax(0, 1fr);
   justify-items: center;
   max-width: 100%;
   padding: 0;
@@ -36,52 +38,76 @@
   outline-offset: 4px;
 }
 
-.safi-chat-badge {
+/* Speech bubble above Safi: "Click me for AI advice!" */
+.safi-chat-hint {
+  position: relative;
+  justify-self: center;
+  width: max-content;
+  max-width: 170px;
+  margin-bottom: 10px;
+  padding: 5px 10px;
+  border: 2px solid #c9a6ff;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 4px 12px #05081e99;
+  color: #3a1780;
+  font-family: system-ui, sans-serif;
+  font-size: 12px;
+  font-weight: 800;
+  line-height: 1.25;
+  text-align: center;
+  white-space: normal;
+  animation: safi-chat-hint-float 2.6s ease-in-out infinite;
+}
+
+/* The bubble's tail points down at Safi. */
+.safi-chat-hint::after {
+  content: '';
   position: absolute;
-  top: 4%;
-  right: 4%;
-  display: grid;
-  place-items: center;
-  width: 2.2em;
-  min-width: 30px;
-  height: 2.2em;
-  min-height: 30px;
-  border: 2px solid #e3cfff;
-  border-radius: 50%;
-  background: linear-gradient(#ba75ff, #6123ba);
-  box-shadow: 0 4px 12px #05081ecc;
-  font-size: 14px;
-  line-height: 1;
-  animation: safi-chat-bob 3s ease-in-out infinite;
+  top: 100%;
+  left: 50%;
+  width: 10px;
+  height: 10px;
+  border-right: 2px solid #c9a6ff;
+  border-bottom: 2px solid #c9a6ff;
+  background: #fff;
+  transform: translate(-50%, -4px) rotate(45deg);
 }
 
-.safi-chat-character[aria-expanded='true'] .safi-chat-badge {
-  animation: none;
-  box-shadow: 0 0 0 4px #8b3de688;
+.safi-chat-character[aria-expanded='true'] .safi-chat-hint {
+  visibility: hidden;
 }
 
-/* Each screen's picture of Safi keeps its size inside the button. */
-.safi-guide .safi-chat-character {
-  width: min(210px, 100%);
+@media (max-width: 560px) {
+  .safi-chat-hint {
+    max-width: 104px;
+    padding: 4px 8px;
+    font-size: 11px;
+  }
 }
 
-.safi-guide .safi-chat-character .safi-guide-art {
-  width: 100%;
+/* On the map the picture is positioned inside the button, so the bubble sits above it. */
+.mission-map-safi-button .safi-chat-hint {
+  position: absolute;
+  bottom: calc(100% - 0.6em);
+  left: 50%;
+  margin: 0;
+  transform: translateX(-50%);
+  animation-name: safi-chat-hint-float-centered;
+}
+
+@keyframes safi-chat-hint-float {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+
+@keyframes safi-chat-hint-float-centered {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -3px); }
 }
 
 .vault-safi .safi-chat-character {
   flex: none;
-}
-
-.vault-safi .safi-chat-badge,
-.mission-completion-dialog .safi-chat-badge {
-  top: -6px;
-  right: -10px;
-  min-width: 22px;
-  min-height: 22px;
-  width: 22px;
-  height: 22px;
-  font-size: 11px;
 }
 
 /* On the map Safi stands above the platform, so the button covers the picture (15em tall)
@@ -94,11 +120,6 @@
   display: block;
   height: 15em;
   border-radius: 0;
-}
-
-.mission-map-safi-button .safi-chat-badge {
-  top: 6%;
-  right: -4%;
 }
 
 /* Panel: a dialog fixed to the bottom-right corner. */
@@ -330,18 +351,13 @@
   }
 }
 
-@keyframes safi-chat-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-4px); }
-}
-
 @keyframes safi-chat-dot {
   0%, 80%, 100% { opacity: 0.35; transform: translateY(0); }
   40% { opacity: 1; transform: translateY(-3px); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .safi-chat-badge,
+  .safi-chat-hint,
   .safi-chat-typing i {
     animation: none;
   }

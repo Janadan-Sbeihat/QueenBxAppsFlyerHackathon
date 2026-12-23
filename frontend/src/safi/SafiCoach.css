@@ -1,9 +1,52 @@
 .safi-coach {
-  display: grid;
-  justify-items: center;
-  gap: 10px;
   width: min(100%, 280px);
   margin: 12px auto 0;
+}
+
+/* Row: Safi sits under the mission title, with "Explain this mission" and Safi's
+   caption beside him, so neither needs scrolling. */
+.safi-coach-row {
+  width: min(100%, 600px);
+  margin: 2px auto 14px;
+}
+
+.safi-coach-row .safi-guide {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto);
+  grid-template-areas:
+    'picture action'
+    'picture copy';
+  justify-content: center;
+  align-content: center;
+  align-items: center;
+  justify-items: start;
+  gap: 8px 16px;
+}
+
+.safi-coach-row .safi-guide-action {
+  grid-area: action;
+  align-self: end;
+}
+
+.safi-coach-row .safi-guide-picture {
+  grid-area: picture;
+  width: 118px;
+}
+
+.safi-coach-row .safi-guide-copy {
+  grid-area: copy;
+  align-self: start;
+}
+
+.safi-coach-row .safi-guide-caption {
+  text-align: start;
+}
+
+/* Column: the button sits above Safi. */
+.safi-coach-column .safi-guide-action {
+  display: flex;
+  justify-content: center;
+  width: 100%;
 }
 
 .safi-coach-hint {
@@ -20,4 +63,14 @@
 .safi-coach-hint:disabled {
   opacity: 0.7;
   cursor: wait;
+}
+
+@media (max-width: 560px) {
+  .safi-coach-row .safi-guide-picture {
+    width: 82px;
+  }
+
+  .safi-coach-row .safi-guide {
+    gap: 6px 12px;
+  }
 }

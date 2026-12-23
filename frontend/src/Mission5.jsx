@@ -152,6 +152,7 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
         <p className="mission5-prompt">Look closely. What information is this message asking you to share?</p>
       </section>}
       {step === 3 && <section className="mission5-stage" aria-labelledby="mission5-decision-title">
+        <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={5} challengeId="decision" scene="reward-trap" coach={safi} />
         <div className="mission5-decision-card">
           <span className="mission5-label">FINAL DECISION</span>
           <h2 id="mission5-decision-title">What is the safest thing to do?</h2>
@@ -160,7 +161,6 @@ export default function Mission5({ onBack, onSuccess, onAttempt, completedMissio
             <button type="button" className={decision === 'safe' ? 'chosen safe' : ''} disabled={completed || submitting} onClick={() => makeDecision(true)}>Stop and report the suspicious message</button>
             <button type="button" className={decision === 'unsafe' ? 'chosen unsafe' : ''} disabled={completed || submitting} onClick={() => makeDecision(false)}>Continue and share personal information</button>
           </div>
-          <SafiCoach playerId={playerId} sessionToken={sessionToken} missionId={5} challengeId="decision" scene="reward-trap" coach={safi} />
           {decision === 'unsafe' && <aside className="mission-feedback mission5-choice-feedback" role="status"><strong>That would put private information at risk.</strong><span>Real rewards should not need full card details. Stop and report the message instead, and ask a trusted adult for help.</span></aside>}
           {decision === 'safe' && <aside className="mission-feedback mission5-choice-feedback safe-feedback" role="status"><strong>Good choice! You stopped the scam.</strong><span>Legitimate rewards don’t ask for full card information in a surprise message. Report it and check with a trusted adult.</span></aside>}
           {completed && <p className="mission5-earned-score">You earned {earnedScore} points in this mission.</p>}

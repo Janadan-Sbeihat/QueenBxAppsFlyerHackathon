@@ -120,30 +120,36 @@ export default function Mission1({ onBack, onSuccess, onAttempt, completedMissio
         titleId="mission1-title"
         description={<>Your digital identity is your responsibility!<br />Alex just joined the digital world. Can you spot what should stay private?</>}
       />
-      <article className="social-post" aria-label="Alex Rivera's public social media post">
-        <header className="post-heading">
-          <div className="alex-avatar" aria-hidden="true">A</div>
-          <div className="alex-meta"><strong>Alex’s post</strong><span>Public · 2 hours ago</span></div>
-          <span className="post-menu" aria-hidden="true">•••</span>
-        </header>
-        <p className="post-copy">
-          Hi everyone! I’m <DetailChoice detail={details[0]} selected={selected.includes('name')} checked={checked} onToggle={toggle} /> and I go to <DetailChoice detail={details[1]} selected={selected.includes('school')} checked={checked} onToggle={toggle} />.<br />
-          I live at <DetailChoice detail={details[2]} selected={selected.includes('address')} checked={checked} onToggle={toggle} />.<br />
-          <DetailChoice detail={details[3]} selected={selected.includes('routine')} checked={checked} onToggle={toggle} /><br />
-          I love <DetailChoice detail={details[4]} selected={selected.includes('hobby')} checked={checked} onToggle={toggle} />.<br />
-          Here’s a photo of <DetailChoice detail={details[5]} selected={selected.includes('photo')} checked={checked} onToggle={toggle} />.<br />
-          Also, <DetailChoice detail={details[6]} selected={selected.includes('snack')} checked={checked} onToggle={toggle} />!
-        </p>
-      </article>
+      {/* Safi stands to the left of Alex's post; on narrow screens he moves above it. */}
+      <div className="mission1-layout">
+        <aside className="mission1-safi">
+          <SafiCoach
+            playerId={playerId}
+            sessionToken={sessionToken}
+            missionId={1}
+            challengeId="identity"
+            scene="identity-station"
+            coach={safi}
+            layout="column"
+          />
+        </aside>
+        <article className="social-post" aria-label="Alex Rivera's public social media post">
+          <header className="post-heading">
+            <div className="alex-avatar" aria-hidden="true">A</div>
+            <div className="alex-meta"><strong>Alex’s post</strong><span>Public · 2 hours ago</span></div>
+            <span className="post-menu" aria-hidden="true">•••</span>
+          </header>
+          <p className="post-copy">
+            Hi everyone! I’m <DetailChoice detail={details[0]} selected={selected.includes('name')} checked={checked} onToggle={toggle} /> and I go to <DetailChoice detail={details[1]} selected={selected.includes('school')} checked={checked} onToggle={toggle} />.<br />
+            I live at <DetailChoice detail={details[2]} selected={selected.includes('address')} checked={checked} onToggle={toggle} />.<br />
+            <DetailChoice detail={details[3]} selected={selected.includes('routine')} checked={checked} onToggle={toggle} /><br />
+            I love <DetailChoice detail={details[4]} selected={selected.includes('hobby')} checked={checked} onToggle={toggle} />.<br />
+            Here’s a photo of <DetailChoice detail={details[5]} selected={selected.includes('photo')} checked={checked} onToggle={toggle} />.<br />
+            Also, <DetailChoice detail={details[6]} selected={selected.includes('snack')} checked={checked} onToggle={toggle} />!
+          </p>
+        </article>
+      </div>
       <p className="mission-challenge-prompt">Select every detail that could help a stranger learn Alex’s identity, location, or routine. A general hobby or favorite snack may be okay to share.</p>
-      <SafiCoach
-        playerId={playerId}
-        sessionToken={sessionToken}
-        missionId={1}
-        challengeId="identity"
-        scene="identity-station"
-        coach={safi}
-      />
       <div className="mission-actions">
         {!checked
           ? <button className="mission-next" type="button" disabled={!selected.length || submitting} onClick={checkChoices}>{submitting ? 'Checking…' : connectionError ? 'Retry Connection' : 'Check My Answers'}</button>

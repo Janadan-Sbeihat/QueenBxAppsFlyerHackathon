@@ -1,6 +1,7 @@
 .mission4-hint {
   display: block;
-  margin: 8px auto 0;
+  margin: 0 auto;
+  white-space: nowrap;
 }
 
 .mission4-screen {
@@ -422,12 +423,12 @@
     margin: 0;
   }
 
-  .safi-guide-art {
+  .safi-guide-picture {
     width: 52px;
   }
 }
 
-.mission4-screen.keyboard-open .safi-guide-art {
+.mission4-screen.keyboard-open .safi-guide-picture {
   width: 52px;
 }
 
@@ -435,5 +436,12 @@
   .mission4-bubble.typing span {
     animation: none;
     opacity: 0.8;
+  }
+}
+
+/* Room for Safi's speech bubble at the screen edge on phones. */
+@media (max-width: 800px) {
+  .mission4-body .safi-guide-picture {
+    margin-left: 14px;
   }
 }

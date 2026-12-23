@@ -1,8 +1,11 @@
 import { useSafiChat } from './SafiChatContext.js'
 
-// Wraps a picture of Safi so that clicking it opens the chat. Without a chat
-// (offline mode, or before the player has a session) the picture stays as it was.
-export default function SafiChatButton({ className = '', children }) {
+export const BUBBLE_TEXT = 'Click me for AI advice!'
+
+// Wraps a picture of Safi so that clicking it opens the chat, with a speech bubble that
+// says so (hidden while the chat is open). Without a chat (offline mode, or before the
+// player has a session) the picture stays as it was.
+export default function SafiChatButton({ className = '', bubble = true, children }) {
   const chat = useSafiChat()
   if (!chat) return children
 
@@ -16,8 +19,8 @@ export default function SafiChatButton({ className = '', children }) {
       title="Chat with Safi"
       onClick={(event) => chat.toggle(event.currentTarget)}
     >
+      {bubble && <span className="safi-chat-hint" aria-hidden="true">{BUBBLE_TEXT}</span>}
       {children}
-      <span className="safi-chat-badge" aria-hidden="true">💬</span>
     </button>
   )
 }

@@ -198,7 +198,7 @@
 }
 
 .mission-map-button[data-completed="true"] .mission-map-platform::before,
-.mission-map-safi .mission-map-platform::before {
+.mission-map-start .mission-map-platform::before {
   content: '';
   position: absolute;
   inset: 2% 1% 23%;
@@ -348,18 +348,33 @@
   filter: brightness(1.16);
 }
 
-.mission-map-safi {
+/* The route starts at this glowing platform. */
+.mission-map-start {
+  position: absolute;
   left: 10.2%;
   top: 86%;
   width: 10.2em;
-  transform: translate(-50%, -50%);
+  font-size: var(--unit);
+  transform: translateX(-50%);
   pointer-events: none;
 }
 
-.mission-map-safi .mission-map-platform {
+.mission-map-start .mission-map-platform {
   top: 0;
   transform: translateY(-40%);
   filter: hue-rotate(-25deg) brightness(1.32) drop-shadow(0 0 .4em #00ecff) drop-shadow(0 0 .9em #00aeff);
+}
+
+/* Safi stands just left of the current mission's platform and walks between missions.
+   Above the header layer, so his head stays clickable next to the castle. */
+.mission-map-safi {
+  z-index: 3;
+  left: calc(var(--x) - 10.5em);
+  top: calc(var(--y) + 1.2em);
+  width: 10.2em;
+  transform: translateX(-50%);
+  pointer-events: none;
+  transition: left 1.1s ease-in-out, top 1.1s ease-in-out;
 }
 
 .mission-map-safi img {
@@ -433,9 +448,17 @@
     left: var(--mobile-x);
   }
 
-  .mission-map-safi {
+  .mission-map-start {
     top: 0;
     left: 18%;
+    width: 8.6em;
+  }
+
+  /* Below the sticky header while the map scrolls. */
+  .mission-map-safi {
+    z-index: 1;
+    top: calc(var(--mobile-y) + 1em);
+    left: calc(var(--mobile-x) + var(--mobile-side) * 10.5em);
     width: 8.6em;
   }
 
@@ -451,5 +474,11 @@
   .mission-map-title {
     font-size: max(13px, 1.39em);
     max-width: 8.7em;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-map-safi {
+    transition: none;
   }
 }
