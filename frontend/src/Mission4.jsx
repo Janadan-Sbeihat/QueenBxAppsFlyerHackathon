@@ -4,7 +4,7 @@ import privacy from './assets/mission-map/privacy.svg'
 import SafiGuide from './safi/SafiGuide.jsx'
 import { useSafiSpeech } from './safi/useSafiSpeech.js'
 import { loadSafiHint } from './safi/loadSafiHint.js'
-import { inspectDraft, signalKey } from './socialHubRules.js'
+import { clarifyPrompt, inspectDraft, signalKey } from './socialHubRules.js'
 import { createLiveReview } from './safi/liveReview.js'
 import { freshSession, reconcileSession } from './socialHubSession.js'
 import { newAttemptRequestId, recordSafiHintRequest, resolveSocialHubRound, startSocialHubSession } from './missionProgress.js'
@@ -62,6 +62,7 @@ export default function Mission4({
   const [typing, setTyping] = useState(false)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
+  const [clarify, setClarify] = useState('')
   const [sessionError, setSessionError] = useState(false)
   const [bootNonce, setBootNonce] = useState(0)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
@@ -240,6 +241,7 @@ export default function Mission4({
   function updateDraft(value) {
     draftRef.current = value
     setDraft(value)
+    setClarify('')
     if (session.roundId === 'done') return
     const round = roundRef.current
     const verdict = inspectDraft(value, round)
@@ -299,6 +301,7 @@ export default function Mission4({
     draftRef.current = ''
     setHint(null)
     setAvailability('')
+    setClarify('')
     setSession(nextSession)
     if (completed) {
       const progress = await onResult?.(true, { savedOnServer })
@@ -321,6 +324,7 @@ export default function Mission4({
     draftRef.current = ''
     setHint(null)
     setAvailability('')
+    setClarify('')
     setSession(nextSession)
   }
 
@@ -334,6 +338,11 @@ export default function Mission4({
     speech.stop()
     setHint(null)
     setAvailability('')
+    if (verdict.outcome === 'unclear') {
+      setNotice('')
+      setClarify(clarifyPrompt(session.roundId))
+      return
+    }
     if (!verdict.resolve) {
       commitChat(text)
       return
@@ -434,6 +443,7 @@ export default function Mission4({
           </div>
 
           {notice && <p className="mission4-notice" role="status">{notice}</p>}
+          {clarify && <p className="mission4-notice clarify" role="status">{clarify}</p>}
           {sessionError && (
             <button className="mission4-send" type="button" onClick={() => setBootNonce((current) => current + 1)}>
               Try again

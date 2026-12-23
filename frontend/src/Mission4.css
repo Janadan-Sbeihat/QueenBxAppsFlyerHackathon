@@ -250,6 +250,12 @@
   background: #4a2030;
 }
 
+.mission4-notice.clarify {
+  color: #e8f4ff;
+  background: #1a315f;
+  border: 1px solid #8aa7fa66;
+}
+
 .mission4-availability {
   flex: none;
   margin: 0;
