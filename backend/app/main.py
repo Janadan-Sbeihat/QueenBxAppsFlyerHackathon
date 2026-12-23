@@ -11,7 +11,8 @@ from fastapi.responses import JSONResponse
 from postgrest.exceptions import APIError
 from supabase import Client
 
-from .db import DatabaseNotConfigured, get_supabase, load_env
+from .classroom_routes import register_classroom_routes
+from .db import DatabaseNotConfigured, get_database, load_env
 from .evaluation import InvalidAttempt, evaluate_attempt
 from .mission4_logic import public_session
 from .models import (
@@ -54,7 +55,7 @@ MissionId = Annotated[int, Path(ge=1, le=MISSION_COUNT)]
 
 def database() -> Client:
     try:
-        return get_supabase()
+        return get_database()
     except DatabaseNotConfigured as error:
         raise HTTPException(status_code=503, detail="Database is not configured") from error
 
@@ -121,7 +122,7 @@ def health(client: Client = Depends(database)):
 
 @app.post("/api/players", status_code=201, response_model=PlayerSession)
 def create_player(data: PlayerCreate, client: Client = Depends(database)):
-    rows = client.table("players").insert({"nickname": data.nickname}).execute().data
+    rows = client.table("players").insert({"nickname": data.nickname, "play_mode": "solo"}).execute().data
     if not rows:
         raise HTTPException(status_code=502, detail="Could not create player")
     player = rows[0]
@@ -283,3 +284,6 @@ def resolve_social_round(
     player: dict = Depends(authenticated_player),
 ):
     return public_session(repo.resolve_round(player["id"], body.session_id, round_id))
+
+
+register_classroom_routes(app, database, authenticated_player)

@@ -29,6 +29,7 @@
 .mission3-screen .back-button,
 .mission4-screen .back-button,
 .name-screen .back-button,
+.join-class-screen .back-button,
 body > .back-button {
   position: fixed;
 }

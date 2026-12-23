@@ -1,5 +1,7 @@
+import { useRef } from 'react'
 import SafiGuide from './SafiGuide.jsx'
 import { useSafiCoach } from './useSafiCoach.js'
+import { newAttemptRequestId, recordSafiHintRequest } from '../missionProgress.js'
 import './SafiCoach.css'
 
 export default function SafiCoach({
@@ -14,6 +16,21 @@ export default function SafiCoach({
 }) {
   const local = useSafiCoach({ playerId, sessionToken, missionId, challengeId })
   const safi = coach || local
+  const hintRequestId = useRef(null)
+
+  async function askForHint() {
+    if (playerId && sessionToken) {
+      if (!hintRequestId.current) hintRequestId.current = newAttemptRequestId()
+      try {
+        await recordSafiHintRequest(playerId, sessionToken, missionId, hintRequestId.current)
+        hintRequestId.current = null
+      } catch {
+        // A deliberate request still counts after retry with the same id.
+      }
+    }
+    if (onAsk) onAsk(safi)
+    else safi.ask('hint_requested')
+  }
 
   return (
     <div className="safi-coach">
@@ -29,7 +46,7 @@ export default function SafiCoach({
         className="safi-coach-hint"
         type="button"
         disabled={safi.waiting}
-        onClick={() => (onAsk ? onAsk(safi) : safi.ask('hint_requested'))}
+        onClick={askForHint}
       >
         {safi.waiting ? 'Safi is thinking…' : hintLabel}
       </button>

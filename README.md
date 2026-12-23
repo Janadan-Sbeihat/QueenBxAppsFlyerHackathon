@@ -13,7 +13,7 @@
 
 1. Create a Supabase project.
 2. In its SQL Editor, run `backend/supabase/schema.sql` for a new database.
-3. Run every SQL file in `backend/supabase/migrations/` in filename order: `0002_sessions_and_server_scoring.sql`, `0003_scoring_leaderboard_idempotency.sql`, `0004_mission4_sessions.sql`, then `0005_mission4_scoring.sql`. On a database that already has the original schema, run the migrations only. Do not re-run `0003_scoring_leaderboard_idempotency.sql` on a database that already applied it; that file truncates player data. `0006_mission4_score_backfill.sql` is a proposed data repair for completed Mission 4 rows saved with score 0; do not run it without review.
+3. Run every SQL file in `backend/supabase/migrations/` in filename order: `0002_sessions_and_server_scoring.sql`, `0003_scoring_leaderboard_idempotency.sql`, `0004_mission4_sessions.sql`, `0005_mission4_scoring.sql`, then `0007_classrooms.sql`. On a database that already has the original schema, run the migrations only. Do not re-run `0003_scoring_leaderboard_idempotency.sql` on a database that already applied it; that file truncates player data. `0006_mission4_score_backfill.sql` is a proposed data repair for completed Mission 4 rows saved with score 0; do not run it without review.
 4. Copy `.env.example` to the repository root as `.env`, then set `SUPABASE_URL` and `SUPABASE_SECRET_KEY` from the project settings. The secret key is server-only and must never be placed in frontend code.
 
 The API stores only nickname, mission stage choices, completion, attempts, scores, Mission 4 chat round state, and a hash of each random session token. It does not store passwords, card details, or Mission 4 chat drafts.

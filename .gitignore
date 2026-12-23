@@ -4,6 +4,8 @@ backend/.venv/
 __pycache__/
 *.pyc
 backend/*.db
+backend/.local-pg/
+backend/.local-pgdata/
 
 # Secrets (e.g. OpenAI API key) - never commit
 .env
