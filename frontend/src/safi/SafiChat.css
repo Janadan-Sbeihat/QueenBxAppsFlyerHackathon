@@ -1,0 +1,312 @@
+/* Safi's chat uses Safi's purple, so it never looks like Riley's blue chat in Mission 4. */
+
+.safi-chat {
+  --safi-edge: max(16px, env(safe-area-inset-right));
+  --safi-bottom: max(16px, env(safe-area-inset-bottom));
+  position: fixed;
+  z-index: 20;
+  right: var(--safi-edge);
+  bottom: var(--safi-bottom);
+}
+
+.safi-chat-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Trigger: a round Safi button, or a "Need help?" pill in Mission 4. */
+.safi-chat-trigger {
+  display: grid;
+  place-items: center;
+  border: 3px solid #e3cfff;
+  cursor: pointer;
+  box-shadow: 0 8px 24px #05081ecc, 0 0 0 4px #8b3de655;
+}
+
+.safi-chat-floating .safi-chat-trigger {
+  width: 68px;
+  height: 68px;
+  padding: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  background: radial-gradient(circle at 50% 35%, #ba75ff, #6123ba);
+  animation: safi-chat-bob 3s ease-in-out infinite;
+}
+
+.safi-chat-floating .safi-chat-trigger img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: 50% 16%;
+  transform: scale(1.35);
+  transform-origin: 50% 30%;
+}
+
+.safi-chat-help {
+  top: max(16px, env(safe-area-inset-top));
+  bottom: auto;
+}
+
+.safi-chat-help .safi-chat-trigger {
+  padding: 10px 18px;
+  border-radius: 999px;
+  background: linear-gradient(#ba75ff, #8b3de6 48%, #6123ba);
+  color: #fff;
+  font-weight: 700;
+}
+
+.safi-chat-trigger:hover {
+  filter: brightness(1.1);
+}
+
+/* Panel */
+.safi-chat-panel {
+  position: absolute;
+  right: 0;
+  bottom: 84px;
+  display: flex;
+  flex-direction: column;
+  width: min(370px, calc(100vw - 32px));
+  height: min(540px, calc(100dvh - 120px));
+  overflow: hidden;
+  border: 2px solid #c9a6ff;
+  border-radius: 22px;
+  /* Opaque, so mission text behind the panel never shows through. */
+  background: linear-gradient(180deg, #2a1660, #160d3f);
+  box-shadow: 0 18px 48px #02041ae6;
+  color: #f6f0ff;
+}
+
+.safi-chat-help .safi-chat-panel {
+  top: 58px;
+  bottom: auto;
+}
+
+.safi-chat-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 12px 10px 14px;
+  border-bottom: 1px solid #ffffff22;
+  background: #8b3de633;
+}
+
+.safi-chat-header img {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  object-fit: cover;
+  object-position: 50% 18%;
+  background: #6123ba;
+}
+
+.safi-chat-header div {
+  flex: 1;
+  min-width: 0;
+}
+
+.safi-chat-header h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+
+.safi-chat-header p {
+  margin: 2px 0 0;
+  color: #d9c8ff;
+  font-size: 0.78rem;
+}
+
+.safi-chat-close {
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffffff1a;
+  color: #fff;
+  font-size: 1.5rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Messages */
+.safi-chat-messages {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 14px 12px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.safi-chat-bubble {
+  max-width: 85%;
+  padding: 9px 13px;
+  border-radius: 16px;
+  font-size: 0.95rem;
+  line-height: 1.4;
+  overflow-wrap: anywhere;
+  unicode-bidi: plaintext;
+}
+
+.safi-chat-bubble.assistant {
+  align-self: flex-start;
+  border-bottom-left-radius: 4px;
+  background: #ffffff1c;
+}
+
+.safi-chat-bubble.user {
+  align-self: flex-end;
+  border-bottom-right-radius: 4px;
+  background: linear-gradient(#ba75ff, #8b3de6);
+  color: #fff;
+}
+
+.safi-chat-notice {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 0.82rem;
+}
+
+.safi-chat-bubble.notice-personal_info {
+  border: 2px solid #ffd85b;
+  background: #ffd85b26;
+}
+
+.safi-chat-bubble.notice-password_hidden {
+  border: 2px solid #8beaff;
+}
+
+.safi-chat-bubble.notice-trusted_adult {
+  border: 2px solid #8bc8ff;
+  background: #3a8bff2e;
+}
+
+.safi-chat-not-sent {
+  display: block;
+  margin-top: 4px;
+  color: #ffe9a8;
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+/* Typing dots */
+.safi-chat-typing {
+  display: flex;
+  gap: 5px;
+  padding: 13px 15px;
+}
+
+.safi-chat-typing i {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #e3cfff;
+  animation: safi-chat-dot 1.2s ease-in-out infinite;
+}
+
+.safi-chat-typing i:nth-child(2) { animation-delay: 0.15s; }
+.safi-chat-typing i:nth-child(3) { animation-delay: 0.3s; }
+
+/* Suggestions */
+.safi-chat-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 0 12px 10px;
+}
+
+.safi-chat-suggestions button {
+  padding: 6px 11px;
+  border: 1px solid #c9a6ff;
+  border-radius: 999px;
+  background: transparent;
+  color: #efe7ff;
+  font-size: 0.82rem;
+  cursor: pointer;
+}
+
+.safi-chat-suggestions button:hover:not(:disabled) {
+  background: #8b3de644;
+}
+
+/* Input */
+.safi-chat-form {
+  display: flex;
+  gap: 8px;
+  padding: 10px 12px 12px;
+  border-top: 1px solid #ffffff22;
+}
+
+.safi-chat-form input {
+  flex: 1;
+  min-width: 0;
+  padding: 10px 14px;
+  border: 2px solid #7d68c8;
+  border-radius: 999px;
+  background: #0c0726;
+  color: #fff;
+}
+
+.safi-chat-form button {
+  padding: 10px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: linear-gradient(#ba75ff, #8b3de6 48%, #6123ba);
+  color: #fff;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.safi-chat-form button:disabled,
+.safi-chat-suggestions button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.safi-chat-counter {
+  margin: -6px 16px 10px;
+  color: #d9c8ff;
+  font-size: 0.75rem;
+  text-align: end;
+}
+
+/* Phones: the panel becomes a bottom sheet across the screen. */
+@media (max-width: 560px) {
+  .safi-chat[data-open='true'] .safi-chat-trigger {
+    display: none;
+  }
+
+  .safi-chat-panel,
+  .safi-chat-help .safi-chat-panel {
+    position: fixed;
+    top: auto;
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    left: 8px;
+    width: auto;
+    height: min(78dvh, 600px);
+  }
+}
+
+@keyframes safi-chat-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes safi-chat-dot {
+  0%, 80%, 100% { opacity: 0.35; transform: translateY(0); }
+  40% { opacity: 1; transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .safi-chat-floating .safi-chat-trigger,
+  .safi-chat-typing i {
+    animation: none;
+  }
+}

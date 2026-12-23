@@ -253,6 +253,17 @@ export function requestSafiCoach(playerId, sessionToken, event, timeoutMs, signa
   })
 }
 
+// Free-text chat. The server checks the message for personal details before OpenAI.
+export function requestSafiChat(playerId, sessionToken, body, timeoutMs, signal) {
+  return request(`/players/${playerId}/safi/chat`, {
+    method: 'POST',
+    sessionToken,
+    body,
+    timeoutMs,
+    signal,
+  })
+}
+
 export function resolveSocialHubRound(playerId, sessionToken, roundId, sessionId) {
   return request(`/players/${playerId}/missions/4/rounds/${roundId}/resolve`, {
     method: 'POST',

@@ -13,6 +13,7 @@ import Mission3 from './Mission3.jsx'
 import Mission4 from './Mission4.jsx'
 import Mission5 from './Mission5.jsx'
 import CyberEscapeComplete from './CyberEscapeComplete.jsx'
+import SafiChat from './safi/SafiChat.jsx'
 import { allPlayableMissionsComplete, resolveMissionScore } from './missionRules.js'
 import {
   hasShownBadgeNotice,
@@ -308,46 +309,64 @@ export default function App() {
     </aside>
   ) : null
 
+  // The chat needs a server session, so it's hidden in offline mode. It sits first in the
+  // same fragment on the map and in missions, so the conversation survives navigation.
+  // Mission 4 already has a chat with Riley, so Safi appears there as a "Need help?" pill.
+  const safiChat = playerId && sessionToken ? (
+    <SafiChat
+      playerId={playerId}
+      sessionToken={sessionToken}
+      missionId={activeMission || null}
+      variant={activeMission === 4 ? 'help' : 'floating'}
+    />
+  ) : null
+
   const ActiveMission = missionScreens[activeMission]
   if (ActiveMission) {
     return (
-      <ActiveMission
-        onBack={activeMission === 2 ? returnFromMission2 : activeMission === 5 ? returnFromMission5 : returnToMissionMap}
-        onReturnToMap={returnFromMission2}
-        onSuccess={recordSuccess}
-        onResult={recordResult}
-        onAttempt={submitAttempt}
-        nickname={playerName}
-        completedMissionIds={completedMissionIds}
-        playerId={playerId}
-        sessionToken={sessionToken}
-        totalScore={totalScore}
-        missionScores={missionScores}
-      />
+      <>
+        {safiChat}
+        <ActiveMission
+          onBack={activeMission === 2 ? returnFromMission2 : activeMission === 5 ? returnFromMission5 : returnToMissionMap}
+          onReturnToMap={returnFromMission2}
+          onSuccess={recordSuccess}
+          onResult={recordResult}
+          onAttempt={submitAttempt}
+          nickname={playerName}
+          completedMissionIds={completedMissionIds}
+          playerId={playerId}
+          sessionToken={sessionToken}
+          totalScore={totalScore}
+          missionScores={missionScores}
+        />
+      </>
     )
   }
 
   if (showMissionMap) {
     return (
-      <div className="mission-map-shell">
-        {offlineMode && <aside className="backend-offline-banner" role="status">
-          <strong>Offline mode</strong>
-          <span>Progress is saved only in this browser and will not sync to the server.</span>
-        </aside>}
-        <MissionMap
-          onBack={() => setShowMissionMap(false)}
-          completedMissionIds={completedMissionIds}
-          onSelectMission={selectMission}
-          badgeNotice={badgeNotice}
-        />
-        <dialog ref={infoDialog} className="welcome-info-dialog" aria-labelledby="unavailable-title">
-          <h2 id="unavailable-title">Mission unlocked!</h2>
-          <p>This challenge isn’t available yet. You can replay any completed mission.</p>
-          <form method="dialog">
-            <button className="game-button">Got it!</button>
-          </form>
-        </dialog>
-      </div>
+      <>
+        {safiChat}
+        <div className="mission-map-shell">
+          {offlineMode && <aside className="backend-offline-banner" role="status">
+            <strong>Offline mode</strong>
+            <span>Progress is saved only in this browser and will not sync to the server.</span>
+          </aside>}
+          <MissionMap
+            onBack={() => setShowMissionMap(false)}
+            completedMissionIds={completedMissionIds}
+            onSelectMission={selectMission}
+            badgeNotice={badgeNotice}
+          />
+          <dialog ref={infoDialog} className="welcome-info-dialog" aria-labelledby="unavailable-title">
+            <h2 id="unavailable-title">Mission unlocked!</h2>
+            <p>This challenge isn’t available yet. You can replay any completed mission.</p>
+            <form method="dialog">
+              <button className="game-button">Got it!</button>
+            </form>
+          </dialog>
+        </div>
+      </>
     )
   }
 
