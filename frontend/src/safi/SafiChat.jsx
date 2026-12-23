@@ -80,6 +80,7 @@ export default function SafiChat({ playerId, sessionToken, missionId = null, chi
     isOpen: open,
     open(opener) {
       openerRef.current = opener || null
+      window.dispatchEvent(new Event('safi-stop-speech'))
       setOpen(true)
     },
     toggle(opener) {
@@ -87,6 +88,7 @@ export default function SafiChat({ playerId, sessionToken, missionId = null, chi
         close()
       } else {
         openerRef.current = opener || null
+        window.dispatchEvent(new Event('safi-stop-speech'))
         setOpen(true)
       }
     },
