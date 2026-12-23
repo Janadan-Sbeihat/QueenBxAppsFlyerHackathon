@@ -55,12 +55,37 @@ class Query:
             row = dict(self.payload)
             if self.table_name == "players":
                 row.update(id=self.client.next_player_id, created_at=datetime.now(timezone.utc))
+                row.setdefault("play_mode", "solo")
                 self.client.next_player_id += 1
             if self.table_name == "mission_sessions":
                 row.setdefault("id", self.client.next_session_id)
                 self.client.next_session_id += 1
             if self.table_name == "mission_results":
                 row.setdefault("score", 0)
+            if self.table_name in {"teachers", "classes", "class_memberships"}:
+                row.setdefault("id", self.client.next_row_id)
+                self.client.next_row_id += 1
+                row.setdefault("created_at", datetime.now(timezone.utc))
+            if self.table_name == "classes":
+                row.setdefault("join_code_active", True)
+            if self.table_name == "teachers" and any(item.get("email") == row.get("email") for item in rows):
+                raise APIError({"message": "duplicate email", "code": "23505", "hint": None, "details": None})
+            if self.table_name == "classes" and any(item.get("join_code") == row.get("join_code") for item in rows):
+                raise APIError({"message": "duplicate join_code", "code": "23505", "hint": None, "details": None})
+            if self.table_name == "class_memberships" and any(item.get("player_id") == row.get("player_id") for item in rows):
+                raise APIError({"message": "duplicate membership", "code": "23505", "hint": None, "details": None})
+            if self.table_name == "mission_starts" and any(
+                item.get("player_id") == row.get("player_id") and item.get("mission_id") == row.get("mission_id")
+                for item in rows
+            ):
+                raise APIError({"message": "duplicate start", "code": "23505", "hint": None, "details": None})
+            if self.table_name == "safi_hint_requests" and any(
+                item.get("player_id") == row.get("player_id") and item.get("request_id") == row.get("request_id")
+                for item in rows
+            ):
+                raise APIError({"message": "duplicate hint", "code": "23505", "hint": None, "details": None})
+            if self.table_name == "class_join_requests" and any(item.get("request_id") == row.get("request_id") for item in rows):
+                raise APIError({"message": "duplicate join request", "code": "23505", "hint": None, "details": None})
             rows.append(row)
             return Result([row])
 
@@ -115,6 +140,8 @@ class Rpc:
         if self.name == "get_player_leaderboard":
             totals = []
             for player in self.client.tables["players"]:
+                if player.get("play_mode", "solo") != "solo":
+                    continue
                 missions = [row for row in self.client.tables["mission_results"]
                             if row["player_id"] == player["id"] and row["completed"]]
                 totals.append({"nickname": player["nickname"], "total_score": sum(r["score"] for r in missions),
@@ -257,9 +284,17 @@ class FakeClient:
             "mission_results": [],
             "mission_stage_results": [],
             "mission_sessions": [],
+            "teachers": [],
+            "teacher_sessions": [],
+            "classes": [],
+            "class_memberships": [],
+            "class_join_requests": [],
+            "mission_starts": [],
+            "safi_hint_requests": [],
         }
         self.next_player_id = 1
         self.next_session_id = 1
+        self.next_row_id = 1
         self.missing_complete_mission_4 = False
 
     def table(self, name):

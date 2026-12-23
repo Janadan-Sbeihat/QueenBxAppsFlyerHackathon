@@ -4,10 +4,10 @@ import privacy from './assets/mission-map/privacy.svg'
 import SafiGuide from './safi/SafiGuide.jsx'
 import { useSafiSpeech } from './safi/useSafiSpeech.js'
 import { loadSafiHint } from './safi/loadSafiHint.js'
-import { inspectDraft, signalKey } from './socialHubRules.js'
+import { clarifyPrompt, inspectDraft, signalKey } from './socialHubRules.js'
 import { createLiveReview } from './safi/liveReview.js'
 import { freshSession, reconcileSession } from './socialHubSession.js'
-import { resolveSocialHubRound, startSocialHubSession } from './missionProgress.js'
+import { newAttemptRequestId, recordSafiHintRequest, resolveSocialHubRound, startSocialHubSession } from './missionProgress.js'
 import './Mission4.css'
 
 const ROUND_COPY = {
@@ -62,10 +62,13 @@ export default function Mission4({
   const [typing, setTyping] = useState(false)
   const [sending, setSending] = useState(false)
   const [notice, setNotice] = useState('')
+  const [clarify, setClarify] = useState('')
   const [sessionError, setSessionError] = useState(false)
   const [bootNonce, setBootNonce] = useState(0)
   const [keyboardOpen, setKeyboardOpen] = useState(false)
   const [savedScore, setSavedScore] = useState(null)
+  const [askingHint, setAskingHint] = useState(false)
+  const hintRequestId = useRef(null)
   const screenRef = useRef(null)
   const logRef = useRef(null)
   const composerRef = useRef(null)
@@ -238,6 +241,7 @@ export default function Mission4({
   function updateDraft(value) {
     draftRef.current = value
     setDraft(value)
+    setClarify('')
     if (session.roundId === 'done') return
     const round = roundRef.current
     const verdict = inspectDraft(value, round)
@@ -297,6 +301,7 @@ export default function Mission4({
     draftRef.current = ''
     setHint(null)
     setAvailability('')
+    setClarify('')
     setSession(nextSession)
     if (completed) {
       const progress = await onResult?.(true, { savedOnServer })
@@ -319,6 +324,7 @@ export default function Mission4({
     draftRef.current = ''
     setHint(null)
     setAvailability('')
+    setClarify('')
     setSession(nextSession)
   }
 
@@ -332,12 +338,49 @@ export default function Mission4({
     speech.stop()
     setHint(null)
     setAvailability('')
+    if (verdict.outcome === 'unclear') {
+      setNotice('')
+      setClarify(clarifyPrompt(session.roundId))
+      return
+    }
     if (!verdict.resolve) {
       commitChat(text)
       return
     }
     setSending(true)
     commitSafe(text).finally(() => setSending(false))
+  }
+
+  async function askExplicitHint() {
+    if (session.roundId === 'done' || askingHint) return
+    setAskingHint(true)
+    if (playerId && sessionToken) {
+      if (!hintRequestId.current) hintRequestId.current = newAttemptRequestId()
+      try {
+        await recordSafiHintRequest(playerId, sessionToken, 4, hintRequestId.current)
+        hintRequestId.current = null
+      } catch {
+        // Retry keeps the same request id so the count stays at one.
+      }
+    }
+    try {
+      const result = await loadSafiHint({
+        playerId,
+        sessionToken,
+        sessionId: sessionRef.current.sessionId,
+        roundId: session.roundId,
+        summary: 'UNCLEAR',
+      })
+      if (result.available && result.caption) {
+        setHint({ caption: result.caption, suggestedReply: result.suggestedReply || '' })
+        setAvailability('')
+        speech.play({ caption: result.caption })
+      } else {
+        setAvailability(result.message || "Safi's hint isn't available right now. You can still send a safe reply.")
+      }
+    } finally {
+      setAskingHint(false)
+    }
   }
 
   return (
@@ -363,6 +406,11 @@ export default function Mission4({
           suggestedReply={hint?.suggestedReply || ''}
           onUseReply={session.roundId === 'done' ? undefined : applySuggestedReply}
         />
+        {session.roundId !== 'done' && (
+          <button className="safi-coach-hint mission4-hint" type="button" disabled={askingHint || !booted} onClick={askExplicitHint}>
+            {askingHint ? 'Safi is thinking…' : 'Safi Hint'}
+          </button>
+        )}
 
         <section className="mission4-chat" aria-labelledby="mission4-chat-title">
           <div className="mission4-chat-head">
@@ -395,6 +443,7 @@ export default function Mission4({
           </div>
 
           {notice && <p className="mission4-notice" role="status">{notice}</p>}
+          {clarify && <p className="mission4-notice clarify" role="status">{clarify}</p>}
           {sessionError && (
             <button className="mission4-send" type="button" onClick={() => setBootNonce((current) => current + 1)}>
               Try again

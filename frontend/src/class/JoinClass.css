@@ -1,0 +1,251 @@
+.join-class-screen {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  min-height: 100vh;
+  min-height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  padding:
+    max(72px, calc(env(safe-area-inset-top) + 64px))
+    clamp(16px, 5vw, 48px)
+    max(28px, calc(env(safe-area-inset-bottom) + 24px));
+  background: #131b4d url('/src/assets/cyber-city.webp') center / cover no-repeat;
+}
+
+.join-class-column {
+  display: grid;
+  justify-items: center;
+  gap: clamp(16px, 3svh, 28px);
+  width: min(100%, 500px);
+}
+
+.join-class-screen .welcome-heading {
+  font-size: clamp(2rem, min(12vw, 6.5svh), 3.15rem);
+}
+
+.join-class-card {
+  width: 100%;
+  padding: clamp(20px, 4.5vw, 32px);
+  border: 2px solid transparent;
+  border-radius: 28px;
+  background:
+    radial-gradient(ellipse at top left, #183b80, #101b53 52%, #100f39) padding-box,
+    linear-gradient(120deg, #8cffff, #3cdfff 36%, #9575ff 72%, #e29aff) border-box;
+  box-shadow: -5px -2px 24px #25eaff66, 6px 6px 28px #aa60ff80, 0 22px 60px #04082599;
+  color: #d5ddff;
+  line-height: 1.45;
+}
+
+.join-class-card h2 {
+  margin: 0;
+  color: #fff;
+  font-size: clamp(1.7rem, 6vw, 2.2rem);
+  font-weight: 850;
+  letter-spacing: -0.035em;
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.join-class-card p {
+  margin: 0.65em 0 0;
+}
+
+.join-class-card label {
+  display: block;
+  margin: 1.05em 0 0.4em;
+  color: #fff;
+  font-weight: 750;
+}
+
+.join-class-field {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding-inline: 0.85em;
+  border: 2px solid #5be6ff;
+  border-radius: 16px;
+  background: #080f36;
+  box-shadow: inset 0 2px 10px #040926, 0 0 12px #24ceff40;
+  color: #72efff;
+  font-size: max(1rem, 1.05em);
+  font-weight: 750;
+}
+
+.join-class-field:focus-within {
+  border-color: #9dffff;
+  box-shadow: 0 0 0 3px #40dfff44, 0 0 20px #24ceff80;
+}
+
+.join-class-field span {
+  flex: 0 0 auto;
+  padding-right: 0.7em;
+  border-right: 1px solid #5580af;
+}
+
+.join-class-field input {
+  flex: 1;
+  min-width: 0;
+  width: 100%;
+  min-height: 48px;
+  padding: 0 0 0 0.7em;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: #fff;
+  font-weight: 600;
+}
+
+.join-class-field input::placeholder {
+  color: #929fca;
+}
+
+.join-class-card .backend-startup-error {
+  margin-top: 14px;
+}
+
+.join-class-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.join-class-actions .game-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 1 1 11em;
+  min-height: 48px;
+  padding: 0.65em 1em;
+  border-width: 2px;
+  font-size: 1.05rem;
+}
+
+.join-class-primary {
+  border-color: #f0c1ff;
+  background: linear-gradient(#bd7cff, #8839eb 48%, #5922b6);
+  box-shadow: 0 5px 0 #361271, 0 0 18px #b650ffa6, inset 0 0 8px #ffcfff80;
+  text-shadow: 0 2px 3px #421780;
+}
+
+.join-class-primary::before {
+  content: '';
+  width: 0.75em;
+  height: 0.9em;
+  background: #fff;
+  clip-path: polygon(0 0, 100% 50%, 0 100%);
+}
+
+.join-class-primary:disabled {
+  background: linear-gradient(#8656c4, #50259a);
+  border-color: #b194ef;
+  box-shadow: 0 4px 0 #31145f;
+  cursor: not-allowed;
+}
+
+.join-class-secondary {
+  border-color: #84edff;
+  background: linear-gradient(#1b3f86, #13285f);
+  box-shadow: 0 4px 0 #0c2452, 0 0 12px #22cfff44;
+  color: #eef6ff;
+}
+
+.join-class-secondary:hover {
+  background: linear-gradient(#24509e, #18346f);
+}
+
+.join-class-actions-saved {
+  flex-direction: column;
+}
+
+.join-class-actions-saved .game-button {
+  width: 100%;
+  flex-basis: auto;
+}
+
+.join-class-saved {
+  margin: 12px 0 0;
+  color: #d7e7ff;
+  font-size: 0.95rem;
+}
+
+.welcome-secondary-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  margin-top: 12px;
+}
+
+.welcome-secondary-actions .game-button,
+.welcome-teacher-link {
+  width: min(100%, 16em);
+}
+
+.welcome-secondary-actions .welcome-join {
+  border-color: #84edff;
+  background: linear-gradient(#3379be, #165093 55%, #10346e);
+  box-shadow: 0 4px 0 #0c2452, 0 0 12px #22cfff66;
+}
+
+.welcome-teacher-link {
+  color: #dce8ff;
+  text-align: center;
+  font-weight: 700;
+}
+
+.class-sync-banner,
+.class-session-banner {
+  width: min(680px, calc(100% - 28px));
+  margin: 12px auto;
+  padding: 12px 14px;
+  border: 1px solid #78dcff;
+  border-radius: 14px;
+  background: #101d58ed;
+  color: #f0f5ff;
+  text-align: center;
+}
+
+.class-sync-banner[data-state='failed'] {
+  border-color: #ffb4b4;
+}
+
+.class-sync-banner button {
+  margin-top: 8px;
+}
+
+@media (min-width: 800px) {
+  .join-class-screen {
+    background-image: url('/src/assets/cyber-city-wide.webp');
+    padding-inline: clamp(32px, 6vw, 72px);
+  }
+
+  .join-class-column {
+    width: min(100%, 500px);
+  }
+}
+
+@media (max-width: 520px) {
+  .join-class-actions {
+    flex-direction: column;
+  }
+
+  .join-class-actions .game-button {
+    width: 100%;
+    flex-basis: auto;
+  }
+}
+
+@media (max-height: 640px) {
+  .join-class-screen .welcome-heading {
+    font-size: clamp(1.7rem, 8svh, 2.3rem);
+  }
+
+  .join-class-card {
+    padding: 18px 16px 20px;
+  }
+}

@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException
 from postgrest.exceptions import APIError
 
-from .db import DatabaseNotConfigured, get_supabase
+from .db import DatabaseNotConfigured, get_database, get_supabase
 from .mission4_logic import MISSION4_SCORE, apply_resolve, hint_status
 
 logger = logging.getLogger(__name__)
@@ -194,7 +194,7 @@ class SupabaseRepository:
         if self._client is not None:
             return self._client
         try:
-            return get_supabase()
+            return get_database()
         except DatabaseNotConfigured as error:
             raise HTTPException(status_code=503, detail="Database is not configured") from error
 
@@ -467,7 +467,7 @@ def get_repository(client=None):
         return _memory_repository
     if client is None:
         try:
-            client = get_supabase()
+            client = get_database()
         except DatabaseNotConfigured as error:
             raise HTTPException(status_code=503, detail="Database is not configured") from error
     return SupabaseRepository(client)

@@ -29,7 +29,12 @@ import {
   SavedSessionRequiresConfirmation,
   getSavedPlayerNickname,
   startPlayer,
+  startMission,
 } from './missionProgress.js'
+import JoinClass from './class/JoinClass.jsx'
+import { loadClassPlayer } from './class/classSession.js'
+import TeacherApp from './teacher/TeacherApp.jsx'
+import './class/JoinClass.css'
 
 const missionScreens = { 1: Mission1, 2: Mission2, 3: Mission3, 4: Mission4, 5: Mission5 }
 
@@ -61,7 +66,12 @@ export default function App() {
   const mission5TestRequested = import.meta.env.DEV && new URLSearchParams(window.location.search).get('mission5Test') === '1'
   const [mission5TestMode, setMission5TestMode] = useState(mission5TestRequested)
   const [showNameScreen, setShowNameScreen] = useState(false)
+  const [showJoinScreen, setShowJoinScreen] = useState(() => window.location.hash === '#/join')
+  const [showTeacher, setShowTeacher] = useState(() => window.location.hash === '#/teacher')
   const [showMissionMap, setShowMissionMap] = useState(false)
+  const [classSession, setClassSession] = useState(null)
+  const [classSync, setClassSync] = useState({ state: 'idle', message: '' })
+  const pendingMissionStart = useRef(null)
   const [showFinalScreen, setShowFinalScreen] = useState(false)
   const [nickname, setNickname] = useState('')
   const [confirmed, setConfirmed] = useState(false)
@@ -97,11 +107,43 @@ export default function App() {
     nameActions.current?.scrollIntoView({ block: 'end', behavior: 'smooth' })
   }, [restoreConfirmation, startupError])
 
+  useEffect(() => {
+    function syncHash() {
+      setShowTeacher(window.location.hash === '#/teacher')
+      setShowJoinScreen(window.location.hash === '#/join')
+    }
+    window.addEventListener('hashchange', syncHash)
+    return () => window.removeEventListener('hashchange', syncHash)
+  }, [])
+
+  useEffect(() => {
+    const savedClass = loadClassPlayer()
+    if (!savedClass || window.location.hash === '#/teacher') return
+    loadPlayerProgress(savedClass.id, savedClass.sessionToken).then((progress) => {
+      setClassSession(savedClass)
+      setPlayerId(savedClass.id)
+      setSessionToken(savedClass.sessionToken)
+      setNickname(savedClass.nickname)
+      applyProgress(progress.completed_mission_ids, progress.mission_scores, progress.total_score, true)
+      setConfirmed(true)
+      setShowJoinScreen(false)
+      setShowMissionMap(true)
+      setShowFinalScreen(allPlayableMissionsComplete(progress.completed_mission_ids))
+      setClassSync({ state: 'synced', message: 'Classroom progress is synced.' })
+    }).catch(() => {
+      setShowJoinScreen(true)
+    })
+  }, [])
+
   function returnToWelcome() {
     setConfirmed(false)
     setShowNameScreen(false)
+    setShowJoinScreen(false)
+    setShowTeacher(false)
+    setClassSession(null)
     setStartupError('')
     setRestoreConfirmation(false)
+    window.location.hash = ''
     requestAnimationFrame(() => startButton.current?.focus())
   }
 
@@ -189,7 +231,7 @@ export default function App() {
     refreshSavedProgress()
   }
 
-  function applyProgress(ids, scores, nextTotal) {
+  function applyProgress(ids, scores, nextTotal, classMode = Boolean(classSession)) {
     const nextIds = Array.isArray(ids) ? ids : []
     const nextScores = scores && typeof scores === 'object' && !Array.isArray(scores) ? scores : {}
     const total = Number.isInteger(nextTotal)
@@ -198,8 +240,10 @@ export default function App() {
     setCompletedMissionIds(nextIds)
     setMissionScores(nextScores)
     setTotalScore(total)
-    saveCompletedMissionIds(nextIds)
-    saveMissionScores(nextScores)
+    if (!classMode) {
+      saveCompletedMissionIds(nextIds)
+      saveMissionScores(nextScores)
+    }
   }
 
   function refreshSavedProgress() {
@@ -261,9 +305,28 @@ export default function App() {
     return result
   }
 
+  async function recordMissionStart(id) {
+    if (!playerId || !sessionToken) return
+    setClassSync({ state: 'pending', message: 'Saving classroom progress…' })
+    try {
+      await startMission(playerId, sessionToken, id)
+      pendingMissionStart.current = null
+      if (classSession) setClassSync({ state: 'synced', message: 'Classroom progress is synced.' })
+      else setClassSync({ state: 'idle', message: '' })
+    } catch (error) {
+      pendingMissionStart.current = id
+      setClassSync({
+        state: 'failed',
+        message: requestErrorMessage(error, 'Classroom progress has not synced yet.'),
+      })
+    }
+  }
+
   function selectMission(id) {
-    if (missionScreens[id]) setActiveMission(id)
-    else infoDialog.current.showModal()
+    if (missionScreens[id]) {
+      setActiveMission(id)
+      recordMissionStart(id)
+    } else infoDialog.current.showModal()
   }
 
   if (mission5TestMode) {
@@ -327,6 +390,34 @@ export default function App() {
     )
   }
 
+  if (showTeacher) {
+    return <TeacherApp onBack={returnToWelcome} />
+  }
+
+  if (showJoinScreen) {
+    return (
+      <JoinClass
+        heading={<GameHeading />}
+        skyline={<IntroSkyline />}
+        onBack={returnToWelcome}
+        onJoined={(player) => {
+          setClassSession(player)
+          setPlayerId(player.id)
+          setSessionToken(player.sessionToken)
+          setNickname(player.nickname)
+          applyProgress(player.completedMissionIds, player.missionScores, player.totalScore, true)
+          setOfflineMode(false)
+          setConfirmed(true)
+          setShowJoinScreen(false)
+          setShowMissionMap(true)
+          setShowFinalScreen(allPlayableMissionsComplete(player.completedMissionIds))
+          setClassSync({ state: 'synced', message: 'Classroom progress is synced.' })
+          window.location.hash = ''
+        }}
+      />
+    )
+  }
+
   if (showMissionMap) {
     return (
       <div className="mission-map-shell">
@@ -334,8 +425,34 @@ export default function App() {
           <strong>Offline mode</strong>
           <span>Progress is saved only in this browser and will not sync to the server.</span>
         </aside>}
+        {classSession && <aside className="class-session-banner" role="status">
+          <strong>{classSession.classTitle || 'Class activity'}</strong>
+          <span> This class session is separate from solo play. Solo progress stays saved on this browser.</span>
+        </aside>}
+        {classSession && classSync.state !== 'idle' && <aside className={`class-sync-banner`} data-state={classSync.state} role="status">
+          <span>{classSync.message}</span>
+          {classSync.state === 'failed' && pendingMissionStart.current && (
+            <button className="game-button" type="button" onClick={() => recordMissionStart(pendingMissionStart.current)}>
+              Retry sync
+            </button>
+          )}
+        </aside>}
         <MissionMap
-          onBack={() => setShowMissionMap(false)}
+          onBack={() => {
+            setShowMissionMap(false)
+            if (classSession) {
+              setClassSession(null)
+              setPlayerId(null)
+              setSessionToken(null)
+              setNickname('')
+              setConfirmed(false)
+              setCompletedMissionIds(loadCompletedMissionIds())
+              const scores = loadMissionScores()
+              setMissionScores(scores)
+              setTotalScore(Object.values(scores).reduce((total, score) => total + score, 0))
+              setClassSync({ state: 'idle', message: '' })
+            }
+          }}
           completedMissionIds={completedMissionIds}
           onSelectMission={selectMission}
           badgeNotice={badgeNotice}
@@ -456,6 +573,29 @@ export default function App() {
           >
             Start Game
           </button>
+        </div>
+        <div className="welcome-secondary-actions">
+          <button
+            className="game-button welcome-join"
+            type="button"
+            onClick={() => {
+              window.location.hash = '#/join'
+              setShowJoinScreen(true)
+            }}
+          >
+            Join a Class
+          </button>
+          <a
+            className="welcome-teacher-link"
+            href="#/teacher"
+            onClick={(event) => {
+              event.preventDefault()
+              window.location.hash = '#/teacher'
+              setShowTeacher(true)
+            }}
+          >
+            Teacher Dashboard
+          </a>
         </div>
 
         <div className="welcome-partners" aria-label="QueenB and AppsFlyer">

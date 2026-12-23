@@ -132,6 +132,10 @@
   width: 100%;
 }
 
+.welcome-secondary-actions .game-button::before {
+  display: none;
+}
+
 .welcome-partners {
   display: flex;
   align-items: center;

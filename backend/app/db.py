@@ -29,3 +29,12 @@ def get_supabase() -> Client:
     if not url or not key:
         raise DatabaseNotConfigured("Supabase is not configured; set SUPABASE_URL and SUPABASE_SECRET_KEY")
     return create_client(_project_url(url), key)
+
+
+def get_database():
+    """Return the configured store. Local Postgres never uses shared Supabase."""
+    load_env()
+    if os.getenv("CYBER_ESCAPE_STORE") == "postgres":
+        from .local_db import get_local_postgres
+        return get_local_postgres()
+    return get_supabase()
