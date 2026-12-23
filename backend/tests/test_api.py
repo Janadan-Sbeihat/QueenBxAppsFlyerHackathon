@@ -249,6 +249,30 @@ class CompleteMission4Rpc:
         })
 
 
+class RateLimitRpc:
+    """Mirrors hit_rate_limits: one shared window per bucket, first exceeded bucket wins."""
+
+    def __init__(self, client, args):
+        self.client = client
+        self.args = args
+
+    def execute(self):
+        if self.client.missing_rate_limits:
+            raise APIError({
+                "message": "Could not find the function public.hit_rate_limits",
+                "code": "PGRST202",
+                "hint": None,
+                "details": None,
+            })
+        blocked = None
+        for bucket, limit in zip(self.args["p_buckets"], self.args["p_limits"]):
+            hits = self.client.rate_limit_hits.get(bucket, 0) + 1
+            self.client.rate_limit_hits[bucket] = hits
+            if hits > limit and blocked is None:
+                blocked = bucket
+        return Result(blocked)
+
+
 class FakeClient:
     def __init__(self):
         self.tables = {
@@ -261,11 +285,15 @@ class FakeClient:
         self.next_player_id = 1
         self.next_session_id = 1
         self.missing_complete_mission_4 = False
+        self.rate_limit_hits = {}
+        self.missing_rate_limits = False
 
     def table(self, name):
         return Query(self, name)
 
     def rpc(self, name, args):
+        if name == "hit_rate_limits":
+            return RateLimitRpc(self, args)
         if name == "record_mission_attempt":
             return LegacyAttemptRpc(self, args)
         if name == "complete_mission_4":

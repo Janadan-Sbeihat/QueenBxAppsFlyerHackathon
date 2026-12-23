@@ -30,6 +30,7 @@ from .models import (
     ResolveRound,
     SocialSession,
 )
+from . import rate_limit
 from .repository import get_repository as load_repository
 from .safi_hints import generate_coach, generate_hint
 
@@ -113,13 +114,32 @@ def authenticated_player(
     return get_player(client, player_id)
 
 
+def limit_player_creation(request: Request, client: Client = Depends(database)) -> None:
+    rate_limit.enforce(client, request, "players", rate_limit.PLAYER_CREATION, rate_limit.PLAYER_CREATION_MESSAGE)
+
+
+def limit_safi_hints(
+    request: Request,
+    player: dict = Depends(authenticated_player),
+    client: Client = Depends(database),
+) -> None:
+    # Runs after authentication, so forged requests can't use up a real player's hints.
+    # Both hint endpoints share one budget because both call OpenAI.
+    rate_limit.enforce(client, request, "safi", rate_limit.SAFI_HINTS, rate_limit.SAFI_HINTS_MESSAGE, player["id"])
+
+
 @app.get("/api/health")
 def health(client: Client = Depends(database)):
     client.table("players").select("id").limit(1).execute()
     return {"status": "ok", "database": "connected"}
 
 
-@app.post("/api/players", status_code=201, response_model=PlayerSession)
+@app.post(
+    "/api/players",
+    status_code=201,
+    response_model=PlayerSession,
+    dependencies=[Depends(limit_player_creation)],
+)
 def create_player(data: PlayerCreate, client: Client = Depends(database)):
     rows = client.table("players").insert({"nickname": data.nickname}).execute().data
     if not rows:
@@ -254,7 +274,11 @@ def start_social_hub(repo: Repo, player: dict = Depends(authenticated_player)):
     return public_session(repo.start_session(player["id"]))
 
 
-@app.post("/api/players/{player_id}/missions/4/hints", response_model=HintResponse)
+@app.post(
+    "/api/players/{player_id}/missions/4/hints",
+    response_model=HintResponse,
+    dependencies=[Depends(limit_safi_hints)],
+)
 def social_hub_hint(event: HintEvent, repo: Repo, player: dict = Depends(authenticated_player)):
     repo.assert_hint(player["id"], event.session_id, event.round_id)
     hint = generate_hint(event.round_id, event.context_id, event.summary)
@@ -262,7 +286,11 @@ def social_hub_hint(event: HintEvent, repo: Repo, player: dict = Depends(authent
     return hint
 
 
-@app.post("/api/players/{player_id}/safi/hints", response_model=HintResponse)
+@app.post(
+    "/api/players/{player_id}/safi/hints",
+    response_model=HintResponse,
+    dependencies=[Depends(limit_safi_hints)],
+)
 def safi_coach_hint(event: CoachEvent, player: dict = Depends(authenticated_player)):
     hint = generate_coach(event.mission_id, event.challenge_id, event.event_id, event.signals)
     mission4_logger.info(
